@@ -1,0 +1,12 @@
+import express from 'express';
+import { getFarmerAnalytics, getBuyerAnalytics } from '../controllers/analyticsController.js';
+import { protect, authorizeRoles } from '../middleware/authMiddleware.js';
+
+const router = express.Router();
+
+router.use(protect);
+
+router.get('/farmer', authorizeRoles('farmer'), getFarmerAnalytics);
+router.get('/buyer', authorizeRoles('buyer'), getBuyerAnalytics);
+
+export default router;

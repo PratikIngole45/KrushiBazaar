@@ -1,0 +1,247 @@
+/* ========== MARKET PRICES PAGE ========== */
+.market-prices-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.page-title {
+  font-size: 1.5rem;
+  margin-bottom: var(--space-1);
+}
+
+.page-subtitle {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+/* Filters */
+.filters-card {
+  padding: var(--space-5);
+}
+
+.filters-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--space-4);
+  gap: var(--space-4);
+}
+
+.filters-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-4);
+}
+
+.filter-label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: var(--space-1);
+}
+
+.filter-item select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Results bar */
+.results-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.results-count strong {
+  color: var(--text-primary);
+}
+
+.results-date {
+  color: var(--text-muted);
+}
+
+/* Table enhancements */
+.market-table {
+  font-size: 0.875rem;
+}
+
+.crop-name-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.crop-category-icon {
+  font-size: 1.1rem;
+}
+
+.market-name-cell {
+  font-weight: 500;
+  color: var(--green-800);
+}
+
+.text-secondary {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.price-cell {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.price-avg-cell {
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: 0.95rem;
+  color: var(--green-800);
+}
+
+.price-change {
+  font-weight: 600;
+  font-size: 0.8rem;
+}
+.price-change.up { color: var(--price-up); }
+.price-change.down { color: var(--price-down); }
+.price-change.stable { color: var(--price-stable); }
+.price-change small {
+  font-weight: 500;
+  opacity: 0.8;
+}
+
+.trend-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 8px;
+  border-radius: var(--radius-full);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.trend-badge.up { background: #e8f5e9; color: var(--price-up); }
+.trend-badge.down { background: #ffebee; color: var(--price-down); }
+.trend-badge.stable { background: var(--gray-100); color: var(--price-stable); }
+
+/* Empty state */
+.empty-state {
+  text-align: center;
+  padding: var(--space-16) var(--space-8);
+}
+.empty-icon {
+  font-size: 3rem;
+  margin-bottom: var(--space-4);
+}
+.empty-state h3 {
+  font-size: 1.2rem;
+  margin-bottom: var(--space-2);
+}
+.empty-state p {
+  color: var(--text-secondary);
+  margin-bottom: var(--space-4);
+}
+
+/* Mobile price cards */
+.price-cards-mobile {
+  display: none;
+}
+
+.price-card-mobile {
+  padding: var(--space-4);
+}
+.price-card-mobile:hover {
+  transform: none;
+}
+
+.pcm-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--space-2);
+}
+
+.pcm-crop {
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+.pcm-variety {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  margin-bottom: var(--space-3);
+}
+
+.pcm-prices {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--gray-50);
+  border-radius: var(--radius-md);
+  margin-bottom: var(--space-3);
+}
+
+.pcm-price-item {
+  text-align: center;
+}
+
+.pcm-price-label {
+  display: block;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.pcm-price-value {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.pcm-avg {
+  color: var(--green-800);
+  font-size: 1.05rem;
+}
+
+.pcm-footer {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* Responsive */
+@media (max-width: 900px) {
+  .filters-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .table-wrapper {
+    display: none;
+  }
+  .price-cards-mobile {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .filters-grid {
+    grid-template-columns: 1fr;
+  }
+  .filters-top-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

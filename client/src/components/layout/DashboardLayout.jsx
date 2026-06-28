@@ -1,0 +1,218 @@
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
+import axios from 'axios';
+import './DashboardLayout.css';
+import { useState, useEffect, useRef } from 'react';
+
+const farmerMenuItems = [
+  { path: '/farmer/dashboard', icon: '🏠', label: 'Dashboard' },
+  { path: '/farmer/my-listings', icon: '🌾', label: 'My Listings' },
+  { path: '/farmer/create-listing', icon: '➕', label: 'Create Listing' },
+  { path: '/farmer/market-prices', icon: '📊', label: 'Market Prices' },
+  { path: '/farmer/schemes', icon: '🏛️', label: 'Govt Schemes' },
+  { path: '/farmer/offers', icon: '💰', label: 'Offers & Deals' },
+  { path: '/farmer/messages', icon: '💬', label: 'Messages' },
+  { path: '/farmer/transactions', icon: '💳', label: 'Transactions' },
+  { path: '/farmer/analytics', icon: '📈', label: 'Analytics' },
+];
+
+const buyerMenuItems = [
+  { path: '/buyer/dashboard', icon: '🏠', label: 'Dashboard' },
+  { path: '/buyer/marketplace', icon: '🛒', label: 'Marketplace' },
+  { path: '/buyer/my-offers', icon: '💰', label: 'My Offers' },
+  { path: '/buyer/saved', icon: '♡', label: 'Saved Listings' },
+  { path: '/buyer/messages', icon: '💬', label: 'Messages' },
+  { path: '/buyer/transactions', icon: '💳', label: 'Transactions' },
+  { path: '/buyer/analytics', icon: '📈', label: 'Analytics' },
+];
+
+const adminMenuItems = [
+  { path: '/admin/dashboard', icon: '🛡️', label: 'System Health' },
+  { path: '/admin/users', icon: '👥', label: 'User Management' },
+  { path: '/admin/appeals', icon: '📩', label: 'Appeals' },
+];
+
+export default function DashboardLayout() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  
+  // Notification State
+  const [notifications, setNotifications] = useState([]);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const notificationRef = useRef(null);
+
+  useEffect(() => {
+    fetchNotifications();
+    
+    // Close dropdown on outside click
+    const handleClickOutside = (event) => {
+      if (notificationRef.current && !notificationRef.current.contains(event.target)) {
+        setShowNotifications(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const fetchNotifications = async () => {
+    try {
+      const token = JSON.parse(localStorage.getItem('krushibazaar_user'))?.token;
+      if (!token) return;
+      const { data } = await axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/notifications`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setNotifications(data);
+    } catch (error) {
+      console.error('Failed to fetch notifications', error);
+    }
+  };
+
+  const markAsRead = async (id) => {
+    try {
+      const token = JSON.parse(localStorage.getItem('krushibazaar_user'))?.token;
+      await axios.put(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/notifications/${id}/read`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setNotifications(prev => prev.map(n => n._id === id ? { ...n, isRead: true } : n));
+    } catch (error) {
+      console.error('Failed to mark notification as read', error);
+    }
+  };
+
+  const markAllAsRead = async () => {
+    try {
+      const token = JSON.parse(localStorage.getItem('krushibazaar_user'))?.token;
+      await axios.put(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/notifications/read-all`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
+    } catch (error) {
+      console.error('Failed to mark all as read', error);
+    }
+  };
+
+  const unreadCount = notifications.filter(n => !n.isRead).length;
+
+  let menuItems = [];
+  if (user?.role === 'farmer') menuItems = farmerMenuItems;
+  else if (user?.role === 'buyer') menuItems = buyerMenuItems;
+  else if (user?.role === 'admin') menuItems = adminMenuItems;
+
+  const handleLogout = () => {
+    logout();
+    navigate('/');
+  };
+
+  return (
+    <div className="dashboard-layout">
+      {/* Mobile overlay */}
+      {sidebarOpen && <div className="sidebar-overlay" onClick={() => setSidebarOpen(false)} />}
+
+      {/* Sidebar */}
+      <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
+        <div className="sidebar-header">
+          <a href="/" className="sidebar-brand">
+            <span className="brand-icon">🌾</span>
+            <span className="sidebar-brand-text">Krushi<span style={{ color: 'var(--gold-400)' }}>Bazaar</span></span>
+          </a>
+          <button className="sidebar-close hide-desktop" onClick={() => setSidebarOpen(false)}>✕</button>
+        </div>
+
+        <div className="sidebar-user">
+          <div className="avatar-placeholder" style={{ background: 'var(--green-700)', color: '#fff' }}>
+            {user?.name?.[0]?.toUpperCase() || 'U'}
+          </div>
+          <div className="sidebar-user-info">
+            <span className="sidebar-user-name">{user?.name || 'User'}</span>
+            <span className={`sidebar-user-role badge ${user?.role === 'admin' ? 'badge-red' : 'badge-green'}`} style={{ fontSize: '0.7rem' }}>
+              {user?.role === 'farmer' ? '🌾 Farmer' : user?.role === 'buyer' ? '🛒 Buyer' : '🛡️ Admin'}
+            </span>
+          </div>
+        </div>
+
+        <nav className="sidebar-nav">
+          {menuItems.map((item) => (
+            <NavLink
+              key={item.path}
+              to={item.path}
+              className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
+              onClick={() => setSidebarOpen(false)}
+            >
+              <span className="sidebar-link-icon">{item.icon}</span>
+              <span className="sidebar-link-label">{item.label}</span>
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className="sidebar-footer">
+          <button className="sidebar-link logout-btn" onClick={handleLogout}>
+            <span className="sidebar-link-icon">🚪</span>
+            <span className="sidebar-link-label">Logout</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Main content */}
+      <main className="dashboard-main">
+        <header className="dashboard-topbar">
+          <button className="topbar-menu-btn hide-desktop" onClick={() => setSidebarOpen(true)}>
+            ☰
+          </button>
+          <div className="topbar-left">
+            <h1 className="topbar-title" id="page-title"></h1>
+          </div>
+          <div className="topbar-right">
+            <div className="notification-wrapper" ref={notificationRef} style={{ position: 'relative' }}>
+              <button 
+                className="btn-icon topbar-icon" 
+                title="Notifications" 
+                onClick={() => setShowNotifications(!showNotifications)}
+              >
+                🔔
+                {unreadCount > 0 && <span className="notification-dot" style={{ position: 'absolute', top: 5, right: 5, width: 8, height: 8, background: 'var(--error)', borderRadius: '50%' }} />}
+              </button>
+              
+              {showNotifications && (
+                <div className="notification-dropdown card" style={{ position: 'absolute', top: '100%', right: 0, width: '320px', zIndex: 100, padding: 0, maxHeight: '400px', overflowY: 'auto' }}>
+                  <div style={{ padding: 'var(--space-3)', borderBottom: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <h4 style={{ margin: 0 }}>Notifications</h4>
+                    {unreadCount > 0 && (
+                      <button className="btn-ghost" style={{ fontSize: '0.8rem', padding: 0, color: 'var(--primary-color)' }} onClick={markAllAsRead}>
+                        Mark all as read
+                      </button>
+                    )}
+                  </div>
+                  <div className="notification-list">
+                    {notifications.length > 0 ? (
+                      notifications.map(n => (
+                        <div key={n._id} style={{ padding: 'var(--space-3)', borderBottom: '1px solid var(--border-color)', background: n.isRead ? 'transparent' : 'var(--bg-light)', cursor: 'pointer' }} onClick={() => !n.isRead && markAsRead(n._id)}>
+                          <div style={{ fontWeight: n.isRead ? 400 : 600, fontSize: '0.9rem', marginBottom: '4px' }}>{n.title}</div>
+                          <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{n.message}</div>
+                        </div>
+                      ))
+                    ) : (
+                      <div style={{ padding: 'var(--space-4)', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+                        No notifications yet.
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="topbar-user hide-mobile">
+              <div className="avatar-placeholder avatar-sm" style={{ background: 'var(--green-100)', color: 'var(--green-800)' }}>
+                {user?.name?.[0]?.toUpperCase() || 'U'}
+              </div>
+              <span style={{ fontSize: '0.875rem', fontWeight: 600 }}>{user?.name}</span>
+            </div>
+          </div>
+        </header>
+
+        <div className="dashboard-content">
+          <Outlet />
+        </div>
+      </main>
+    </div>
+  );
+}
