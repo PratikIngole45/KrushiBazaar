@@ -39,7 +39,6 @@ export function AuthProvider({ children }) {
           senderId: newMessageReceived.senderId 
         });
         
-        console.log("New message received globally:", newMessageReceived);
       });
 
       setGlobalSocket(socketInstance);
