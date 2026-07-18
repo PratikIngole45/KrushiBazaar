@@ -18,7 +18,7 @@ export const configureSocket = (httpServer) => {
   });
 
   io.on('connection', (socket) => {
-    console.log(`Socket connected: ${socket.id}`);
+    // Socket connected
 
     socket.on('setup', (userData) => {
       socket.join(userData._id);
@@ -27,13 +27,12 @@ export const configureSocket = (httpServer) => {
 
     socket.on('join chat', (room) => {
       socket.join(room);
-      console.log(`User joined room: ${room}`);
     });
 
     socket.on('new message', async (newMessageRecieved) => {
       const chat = newMessageRecieved.chatId; // Assume client sends full chat object or just ID. For simplicity, we just need ID to broadcast, but we need participants.
       
-      if (!chat.participants) return console.log('chat.participants not defined');
+      if (!chat.participants) return;
 
       // Save message to DB
       try {
@@ -119,7 +118,6 @@ export const configureSocket = (httpServer) => {
     });
 
     socket.on('disconnect', () => {
-      console.log(`Socket disconnected: ${socket.id}`);
     });
   });
 

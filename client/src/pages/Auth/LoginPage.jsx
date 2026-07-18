@@ -29,31 +29,31 @@ export default function LoginPage() {
     try {
       if (forgotStep === 1) {
         if (!/^\S+@\S+\.\S+$/.test(forgotForm.email)) throw new Error('Enter a valid email address');
-        
+
         // Send OTP to email via backend
         await axios.post(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/auth/forgot-password`, { email: forgotForm.email });
-        
+
         setForgotStep(2);
       } else if (forgotStep === 2) {
         if (forgotForm.otp.length !== 6) throw new Error('Enter valid 6-digit OTP');
-        
+
         // Verify OTP via backend
         await axios.post(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/auth/verify-reset-otp`, {
           email: forgotForm.email,
           otp: forgotForm.otp
         });
-        
+
         setForgotStep(3);
       } else if (forgotStep === 3) {
         if (forgotForm.newPassword.length < 6) throw new Error('Password must be at least 6 characters');
         if (forgotForm.newPassword !== forgotForm.confirmPassword) throw new Error('Passwords do not match');
-        
-        await axios.post(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/auth/reset-password`, { 
+
+        await axios.post(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/auth/reset-password`, {
           email: forgotForm.email,
           otp: forgotForm.otp,
           newPassword: forgotForm.newPassword
         });
-        
+
         // We need to find the user's mobile number to auto-login
         // For now, ask them to log in manually
         setForgotSuccess(true);
@@ -103,16 +103,12 @@ export default function LoginPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validate()) return;
-    
+
     const result = await login(form.mobile, form.password);
     if (result.success) {
-      // The auth context sets the user role, but for redirect we can just check what they successfully logged in as
-      // We will rely on AuthContext.user inside the ProtectedRoute to catch them if they are the wrong role,
-      // but for UX, we'll try to redirect them to the activeTab dashboard they clicked.
       navigate(activeTab === 'farmer' ? '/farmer/dashboard' : '/buyer/dashboard');
     } else {
-      // Show error handled by error state from AuthContext (optional)
-      setErrors({ mobile: result.error });
+      setErrors({ general: 'Mobile number or password is wrong.' });
     }
   };
 
@@ -247,6 +243,25 @@ export default function LoginPage() {
         </div>
       )}
 
+      {errors.general && !errors.general.includes('suspended') && (
+        <div className="modal-overlay">
+          <div className="modal-content" style={{ maxWidth: '400px', textAlign: 'center', padding: '30px 20px', animation: 'fadeInUp 0.3s ease' }}>
+            <div style={{ fontSize: '3.5rem', marginBottom: '15px' }}>⚠️</div>
+            <h2 style={{ color: 'var(--error)', marginBottom: '10px', fontSize: '24px' }}>Login Failed</h2>
+            <p style={{ color: 'var(--text-secondary)', marginBottom: '25px', fontSize: '16px', lineHeight: '1.5' }}>
+              {errors.general}
+            </p>
+            <button
+              className="btn btn-primary"
+              style={{ width: '100%', padding: '12px', fontSize: '16px' }}
+              onClick={() => setErrors({})}
+            >
+              Try Again
+            </button>
+          </div>
+        </div>
+      )}
+
       {showAppealModal && (
         <div className="modal-overlay">
           <div className="modal-content" style={{ maxWidth: '400px' }}>
@@ -259,9 +274,9 @@ export default function LoginPage() {
                 If you believe your account was suspended in error, please explain your situation below. Our administrators will review your appeal.
               </p>
               {appealStatus && (
-                <div style={{ 
-                  marginBottom: '15px', 
-                  padding: '10px', 
+                <div style={{
+                  marginBottom: '15px',
+                  padding: '10px',
                   borderRadius: 'var(--radius-sm)',
                   background: appealStatus.type === 'success' ? 'var(--green-50)' : 'var(--red-50)',
                   color: appealStatus.type === 'success' ? 'var(--green-700)' : 'var(--error)',
@@ -277,9 +292,9 @@ export default function LoginPage() {
                 </div>
                 <div className="form-group">
                   <label className="form-label">Appeal Message</label>
-                  <textarea 
-                    className="form-input" 
-                    rows="4" 
+                  <textarea
+                    className="form-input"
+                    rows="4"
                     placeholder="Please explain why your account should be reactivated..."
                     value={appealMessage}
                     onChange={(e) => setAppealMessage(e.target.value)}
@@ -304,7 +319,7 @@ export default function LoginPage() {
               <h2>Reset Password</h2>
               <button className="btn-close" onClick={() => setShowForgotModal(false)}>×</button>
             </div>
-            
+
             <div className="modal-body">
               {forgotSuccess ? (
                 <div style={{ textAlign: 'center', padding: '20px 0' }}>
@@ -324,9 +339,9 @@ export default function LoginPage() {
                       </p>
                       <div className="form-group">
                         <label className="form-label">Email Address</label>
-                        <input 
-                          type="email" 
-                          className="form-input" 
+                        <input
+                          type="email"
+                          className="form-input"
                           value={forgotForm.email}
                           onChange={e => setForgotForm({ ...forgotForm, email: e.target.value })}
                           placeholder="yourname@gmail.com"
@@ -335,7 +350,7 @@ export default function LoginPage() {
                       </div>
                     </>
                   )}
-                  
+
                   {forgotStep === 2 && (
                     <>
                       <p style={{ color: 'var(--text-secondary)', marginBottom: '16px' }}>
@@ -343,9 +358,9 @@ export default function LoginPage() {
                       </p>
                       <div className="form-group">
                         <label className="form-label">OTP</label>
-                        <input 
-                          type="text" 
-                          className="form-input" 
+                        <input
+                          type="text"
+                          className="form-input"
                           value={forgotForm.otp}
                           onChange={e => setForgotForm({ ...forgotForm, otp: e.target.value })}
                           placeholder="6-digit OTP"
@@ -355,7 +370,7 @@ export default function LoginPage() {
                       </div>
                     </>
                   )}
-                  
+
                   {forgotStep === 3 && (
                     <>
                       <p style={{ color: 'var(--text-secondary)', marginBottom: '16px' }}>
@@ -363,9 +378,9 @@ export default function LoginPage() {
                       </p>
                       <div className="form-group">
                         <label className="form-label">New Password</label>
-                        <input 
-                          type="password" 
-                          className="form-input" 
+                        <input
+                          type="password"
+                          className="form-input"
                           value={forgotForm.newPassword}
                           onChange={e => setForgotForm({ ...forgotForm, newPassword: e.target.value })}
                           placeholder="At least 6 characters"
@@ -374,9 +389,9 @@ export default function LoginPage() {
                       </div>
                       <div className="form-group">
                         <label className="form-label">Confirm Password</label>
-                        <input 
-                          type="password" 
-                          className="form-input" 
+                        <input
+                          type="password"
+                          className="form-input"
                           value={forgotForm.confirmPassword}
                           onChange={e => setForgotForm({ ...forgotForm, confirmPassword: e.target.value })}
                           placeholder="Re-enter password"
@@ -387,11 +402,11 @@ export default function LoginPage() {
                   )}
 
                   {forgotError && <div className="form-error" style={{ marginBottom: '16px', display: 'block' }}>{forgotError}</div>}
-                  
+
                   <button type="submit" className="btn btn-primary" style={{ width: '100%', padding: '12px' }} disabled={forgotLoading}>
-                    {forgotLoading ? 'Processing...' : 
-                     forgotStep === 1 ? 'Send OTP' : 
-                     forgotStep === 2 ? 'Verify OTP' : 'Reset Password'}
+                    {forgotLoading ? 'Processing...' :
+                      forgotStep === 1 ? 'Send OTP' :
+                        forgotStep === 2 ? 'Verify OTP' : 'Reset Password'}
                   </button>
                 </form>
               )}
