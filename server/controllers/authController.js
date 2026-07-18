@@ -4,15 +4,15 @@ import FarmerProfile from '../models/FarmerProfile.js';
 import BuyerProfile from '../models/BuyerProfile.js';
 import generateToken from '../utils/generateToken.js';
 import OTP from '../models/OTP.js';
-import { sendOTP as dispatchSMS } from '../services/sms/index.js';
+import { sendOTPEmail } from '../services/emailService.js';
 
 // @desc    Register a new user
 // @route   POST /api/auth/register
 // @access  Public
 const registerUser = asyncHandler(async (req, res) => {
-  const { mobileNumber, password, role, name, state, district, taluka, village, companyName, buyerType } = req.body;
+  const { mobileNumber, email, password, role, name, state, district, taluka, village, companyName, buyerType } = req.body;
 
-  const userExists = await User.findOne({ mobileNumber });
+  const userExists = await User.findOne({ $or: [{ mobileNumber }, { email }] });
 
   if (userExists) {
     // Self-healing: Check if the user has a profile. If not, it was a failed registration, so we delete it.
@@ -26,17 +26,22 @@ const registerUser = asyncHandler(async (req, res) => {
     if (!profileExists) {
       await User.findByIdAndDelete(userExists._id);
     } else {
-      res.status(400);
-      throw new Error('User already exists with this mobile number');
+      if (userExists.mobileNumber === mobileNumber) {
+        res.status(400);
+        throw new Error('User already exists with this mobile number');
+      } else {
+        res.status(400);
+        throw new Error('User already exists with this email address');
+      }
     }
   }
 
   // Create base user
   const user = await User.create({
     mobileNumber,
+    email,
     password,
     role,
-    // In a real app with OTP, this would be false until verified
     isPhoneVerified: true 
   });
 
@@ -69,6 +74,7 @@ const registerUser = asyncHandler(async (req, res) => {
     res.status(201).json({
       _id: user._id,
       mobileNumber: user.mobileNumber,
+      email: user.email,
       role: user.role,
       name: name,
       profileId: profile ? profile._id : null,
@@ -125,16 +131,15 @@ const loginUser = asyncHandler(async (req, res) => {
 
 // ─── OTP Helpers ──────────────────────────────────────────────
 
-const OTP_COOLDOWN_SECONDS = 60; // Minimum gap between OTP sends for same number
-const OTP_MAX_ATTEMPTS = 5;      // Max OTPs per number within the cooldown window
+const OTP_COOLDOWN_SECONDS = 60; // Minimum gap between OTP sends for same email
+const OTP_MAX_ATTEMPTS = 5;      // Max OTPs per email within the cooldown window
 
 /**
- * Shared logic for generating + dispatching an OTP.
- * Used by both sendOtp and resendOtp.
+ * Shared logic for generating + dispatching an OTP via Email.
  */
-const generateAndSendOTP = async (mobileNumber) => {
+const generateAndSendOTP = async (email) => {
   // Rate-limit: check if an OTP was sent recently
-  const recentOtp = await OTP.findOne({ mobileNumber }).sort({ createdAt: -1 });
+  const recentOtp = await OTP.findOne({ email }).sort({ createdAt: -1 });
 
   if (recentOtp) {
     const elapsedSeconds = (Date.now() - new Date(recentOtp.createdAt).getTime()) / 1000;
@@ -147,31 +152,31 @@ const generateAndSendOTP = async (mobileNumber) => {
   // Generate a 6-digit OTP
   const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
 
-  // Save to DB (clear old OTPs for this number first)
-  await OTP.deleteMany({ mobileNumber });
+  // Save to DB (clear old OTPs for this email first)
+  await OTP.deleteMany({ email });
   await OTP.create({
-    mobileNumber,
+    email,
     otp: otpCode,
   });
 
-  // Dispatch via the active SMS provider
-  const smsSuccess = await dispatchSMS(mobileNumber, otpCode);
+  // Dispatch via Email
+  const emailSuccess = await sendOTPEmail(email, otpCode);
 
-  return { success: smsSuccess, otpCode };
+  return { success: emailSuccess, otpCode };
 };
 
-// @desc    Send OTP for phone verification
+// @desc    Send OTP for email verification
 // @route   POST /api/auth/send-otp
 // @access  Public
 const sendOtp = asyncHandler(async (req, res) => {
-  const { mobileNumber } = req.body;
+  const { email } = req.body;
 
-  if (!mobileNumber || !/^[6-9]\d{9}$/.test(mobileNumber)) {
+  if (!email || !/^\S+@\S+\.\S+$/.test(email)) {
     res.status(400);
-    throw new Error('Valid 10-digit mobile number is required');
+    throw new Error('Valid email address is required');
   }
 
-  const result = await generateAndSendOTP(mobileNumber);
+  const result = await generateAndSendOTP(email);
 
   if (result.cooldown) {
     res.status(429);
@@ -179,10 +184,10 @@ const sendOtp = asyncHandler(async (req, res) => {
   }
 
   if (result.success) {
-    res.status(200).json({ message: 'OTP sent successfully' });
+    res.status(200).json({ message: 'OTP sent successfully to your email' });
   } else {
     res.status(500);
-    throw new Error('Failed to send OTP via SMS gateway');
+    throw new Error('Failed to send OTP email');
   }
 });
 
@@ -190,14 +195,14 @@ const sendOtp = asyncHandler(async (req, res) => {
 // @route   POST /api/auth/resend-otp
 // @access  Public
 const resendOtp = asyncHandler(async (req, res) => {
-  const { mobileNumber } = req.body;
+  const { email } = req.body;
 
-  if (!mobileNumber || !/^[6-9]\d{9}$/.test(mobileNumber)) {
+  if (!email || !/^\S+@\S+\.\S+$/.test(email)) {
     res.status(400);
-    throw new Error('Valid 10-digit mobile number is required');
+    throw new Error('Valid email address is required');
   }
 
-  const result = await generateAndSendOTP(mobileNumber);
+  const result = await generateAndSendOTP(email);
 
   if (result.cooldown) {
     return res.status(429).json({
@@ -218,14 +223,14 @@ const resendOtp = asyncHandler(async (req, res) => {
 // @route   POST /api/auth/verify-otp
 // @access  Public
 const verifyOtp = asyncHandler(async (req, res) => {
-  const { mobileNumber, otp } = req.body;
+  const { email, otp } = req.body;
 
-  if (!mobileNumber || !otp) {
+  if (!email || !otp) {
     res.status(400);
-    throw new Error('Mobile number and OTP are required');
+    throw new Error('Email and OTP are required');
   }
 
-  const record = await OTP.findOne({ mobileNumber, otp });
+  const record = await OTP.findOne({ email, otp });
 
   if (record) {
     // Delete OTP after successful verification
@@ -241,14 +246,14 @@ const verifyOtp = asyncHandler(async (req, res) => {
 // @route   POST /api/auth/verify-reset-otp
 // @access  Public
 const verifyResetOtp = asyncHandler(async (req, res) => {
-  const { mobileNumber, otp } = req.body;
+  const { email, otp } = req.body;
 
-  if (!mobileNumber || !otp) {
+  if (!email || !otp) {
     res.status(400);
-    throw new Error('Mobile number and OTP are required');
+    throw new Error('Email and OTP are required');
   }
 
-  const record = await OTP.findOne({ mobileNumber, otp });
+  const record = await OTP.findOne({ email, otp });
 
   if (record) {
     res.status(200).json({ message: 'OTP is valid' });
@@ -258,24 +263,24 @@ const verifyResetOtp = asyncHandler(async (req, res) => {
   }
 });
 
-// @desc    Forgot Password - Send OTP
+// @desc    Forgot Password - Send OTP to email
 // @route   POST /api/auth/forgot-password
 // @access  Public
 const forgotPassword = asyncHandler(async (req, res) => {
-  const { mobileNumber } = req.body;
+  const { email } = req.body;
 
-  if (!mobileNumber || !/^[6-9]\d{9}$/.test(mobileNumber)) {
+  if (!email || !/^\S+@\S+\.\S+$/.test(email)) {
     res.status(400);
-    throw new Error('Valid 10-digit mobile number is required');
+    throw new Error('Valid email address is required');
   }
 
-  const user = await User.findOne({ mobileNumber });
+  const user = await User.findOne({ email });
   if (!user) {
     res.status(404);
-    throw new Error('User not found with this mobile number');
+    throw new Error('No account found with this email address');
   }
 
-  const result = await generateAndSendOTP(mobileNumber);
+  const result = await generateAndSendOTP(email);
 
   if (result.cooldown) {
     res.status(429);
@@ -283,10 +288,10 @@ const forgotPassword = asyncHandler(async (req, res) => {
   }
 
   if (result.success) {
-    res.status(200).json({ message: 'OTP sent successfully to your mobile number' });
+    res.status(200).json({ message: 'OTP sent successfully to your email' });
   } else {
     res.status(500);
-    throw new Error('Failed to send OTP via SMS gateway');
+    throw new Error('Failed to send OTP email');
   }
 });
 
@@ -294,11 +299,11 @@ const forgotPassword = asyncHandler(async (req, res) => {
 // @route   POST /api/auth/reset-password
 // @access  Public
 const resetPassword = asyncHandler(async (req, res) => {
-  const { mobileNumber, otp, newPassword } = req.body;
+  const { email, otp, newPassword } = req.body;
 
-  if (!mobileNumber || !otp || !newPassword) {
+  if (!email || !otp || !newPassword) {
     res.status(400);
-    throw new Error('Mobile number, OTP, and new password are required');
+    throw new Error('Email, OTP, and new password are required');
   }
   
   if (newPassword.length < 6) {
@@ -306,14 +311,14 @@ const resetPassword = asyncHandler(async (req, res) => {
     throw new Error('Password must be at least 6 characters');
   }
 
-  const record = await OTP.findOne({ mobileNumber, otp });
+  const record = await OTP.findOne({ email, otp });
 
   if (!record) {
     res.status(400);
     throw new Error('Invalid or expired OTP');
   }
 
-  const user = await User.findOne({ mobileNumber });
+  const user = await User.findOne({ email });
   if (!user) {
     res.status(404);
     throw new Error('User not found');
@@ -322,7 +327,7 @@ const resetPassword = asyncHandler(async (req, res) => {
   user.password = newPassword;
   await user.save();
 
-  // Delete OTP after successful verification
+  // Delete OTP after successful reset
   await OTP.deleteOne({ _id: record._id });
 
   res.status(200).json({ message: 'Password reset successfully' });

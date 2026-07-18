@@ -16,7 +16,7 @@ export default function LoginPage() {
   // Forgot Password State
   const [showForgotModal, setShowForgotModal] = useState(false);
   const [forgotStep, setForgotStep] = useState(1);
-  const [forgotForm, setForgotForm] = useState({ mobile: '', otp: '', newPassword: '', confirmPassword: '' });
+  const [forgotForm, setForgotForm] = useState({ email: '', otp: '', newPassword: '', confirmPassword: '' });
   const [forgotError, setForgotError] = useState('');
   const [forgotLoading, setForgotLoading] = useState(false);
   const [forgotSuccess, setForgotSuccess] = useState(false);
@@ -28,15 +28,18 @@ export default function LoginPage() {
 
     try {
       if (forgotStep === 1) {
-        if (!/^[6-9]\d{9}$/.test(forgotForm.mobile)) throw new Error('Enter valid 10-digit mobile number');
-        await axios.post(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/auth/forgot-password`, { mobileNumber: forgotForm.mobile });
+        if (!/^\S+@\S+\.\S+$/.test(forgotForm.email)) throw new Error('Enter a valid email address');
+        
+        // Send OTP to email via backend
+        await axios.post(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/auth/forgot-password`, { email: forgotForm.email });
+        
         setForgotStep(2);
       } else if (forgotStep === 2) {
         if (forgotForm.otp.length !== 6) throw new Error('Enter valid 6-digit OTP');
         
-        // Verify OTP is correct before letting them type a new password
+        // Verify OTP via backend
         await axios.post(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/auth/verify-reset-otp`, {
-          mobileNumber: forgotForm.mobile,
+          email: forgotForm.email,
           otp: forgotForm.otp
         });
         
@@ -46,24 +49,18 @@ export default function LoginPage() {
         if (forgotForm.newPassword !== forgotForm.confirmPassword) throw new Error('Passwords do not match');
         
         await axios.post(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/auth/reset-password`, { 
-          mobileNumber: forgotForm.mobile,
+          email: forgotForm.email,
           otp: forgotForm.otp,
           newPassword: forgotForm.newPassword
         });
         
-        // Auto-login!
-        const loginResult = await login(forgotForm.mobile, forgotForm.newPassword);
-        
+        // We need to find the user's mobile number to auto-login
+        // For now, ask them to log in manually
         setForgotSuccess(true);
         setTimeout(() => {
           setShowForgotModal(false);
           setForgotSuccess(false);
           setForgotStep(1);
-          if (loginResult.success && loginResult.user) {
-            navigate(loginResult.user.role === 'farmer' ? '/farmer/dashboard' : '/buyer/dashboard');
-          } else {
-            setForm({ ...form, mobile: forgotForm.mobile });
-          }
         }, 2000);
       }
     } catch (err) {
@@ -313,7 +310,7 @@ export default function LoginPage() {
                 <div style={{ textAlign: 'center', padding: '20px 0' }}>
                   <div style={{ fontSize: '48px', marginBottom: '16px' }}>✅</div>
                   <h3 style={{ color: 'var(--green-700)', marginBottom: '12px' }}>Password Reset Successful!</h3>
-                  <p style={{ color: 'var(--text-secondary)' }}>You are being automatically logged in...</p>
+                  <p style={{ color: 'var(--text-secondary)' }}>Please log in with your new password.</p>
                   <div style={{ marginTop: '20px' }}>
                     <span className="spinner" style={{ borderColor: 'var(--green-600) transparent var(--green-600) transparent' }}></span>
                   </div>
@@ -323,17 +320,16 @@ export default function LoginPage() {
                   {forgotStep === 1 && (
                     <>
                       <p style={{ color: 'var(--text-secondary)', marginBottom: '16px' }}>
-                        Enter your registered mobile number to receive an OTP.
+                        Enter your registered email address to receive an OTP.
                       </p>
                       <div className="form-group">
-                        <label className="form-label">Mobile Number</label>
+                        <label className="form-label">Email Address</label>
                         <input 
-                          type="text" 
+                          type="email" 
                           className="form-input" 
-                          value={forgotForm.mobile}
-                          onChange={e => setForgotForm({ ...forgotForm, mobile: e.target.value })}
-                          placeholder="10-digit number"
-                          maxLength={10}
+                          value={forgotForm.email}
+                          onChange={e => setForgotForm({ ...forgotForm, email: e.target.value })}
+                          placeholder="yourname@gmail.com"
                           required
                         />
                       </div>
@@ -343,7 +339,7 @@ export default function LoginPage() {
                   {forgotStep === 2 && (
                     <>
                       <p style={{ color: 'var(--text-secondary)', marginBottom: '16px' }}>
-                        Enter the 6-digit OTP sent to {forgotForm.mobile}.
+                        Enter the 6-digit OTP sent to {forgotForm.email}.
                       </p>
                       <div className="form-group">
                         <label className="form-label">OTP</label>

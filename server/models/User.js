@@ -8,6 +8,12 @@ const UserSchema = new mongoose.Schema({
     unique: true,
     match: [/^[6-9]\d{9}$/, 'Please enter a valid 10-digit Indian mobile number']
   },
+  email: {
+    type: String,
+    required: [true, 'Please add an email address'],
+    unique: true,
+    match: [/^\S+@\S+\.\S+$/, 'Please enter a valid email address']
+  },
   password: { 
     type: String, 
     required: [true, 'Please add a password'],

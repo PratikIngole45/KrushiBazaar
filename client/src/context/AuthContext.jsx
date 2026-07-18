@@ -101,27 +101,27 @@ export function AuthProvider({ children }) {
     delete axios.defaults.headers.common['Authorization'];
   }, []);
 
-  const sendOtp = useCallback(async (mobileNumber) => {
+  const sendOtp = useCallback(async (email) => {
     try {
-      await axios.post(`${API_URL}/send-otp`, { mobileNumber });
+      await axios.post(`${API_URL}/send-otp`, { email });
       return { success: true };
     } catch (err) {
       return { success: false, error: err.response?.data?.message || 'Failed to send OTP' };
     }
   }, []);
 
-  const verifyOtp = useCallback(async (mobileNumber, otp) => {
+  const verifyOtp = useCallback(async (email, otp) => {
     try {
-      await axios.post(`${API_URL}/verify-otp`, { mobileNumber, otp });
+      await axios.post(`${API_URL}/verify-otp`, { email, otp });
       return { success: true };
     } catch (err) {
       return { success: false, error: err.response?.data?.message || 'Invalid OTP' };
     }
   }, []);
 
-  const resendOtp = useCallback(async (mobileNumber) => {
+  const resendOtp = useCallback(async (email) => {
     try {
-      await axios.post(`${API_URL}/resend-otp`, { mobileNumber });
+      await axios.post(`${API_URL}/resend-otp`, { email });
       return { success: true };
     } catch (err) {
       const data = err.response?.data;

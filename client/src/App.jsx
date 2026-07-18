@@ -1,6 +1,7 @@
 import React, { Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import ScrollToTop from './components/common/ScrollToTop';
 
 // Layout & Core
 import DashboardLayout from './components/layout/DashboardLayout';
@@ -10,6 +11,7 @@ import AdminRoute from './components/auth/AdminRoute';
 const LandingPage = React.lazy(() => import('./pages/LandingPage/LandingPage'));
 const LoginPage = React.lazy(() => import('./pages/Auth/LoginPage'));
 const RegisterPage = React.lazy(() => import('./pages/Auth/RegisterPage'));
+const PublicMarketPrices = React.lazy(() => import('./pages/Public/PublicMarketPrices'));
 
 const FarmerDashboard = React.lazy(() => import('./pages/Farmer/FarmerDashboard'));
 const MarketPrices = React.lazy(() => import('./pages/Farmer/MarketPrices'));
@@ -61,6 +63,7 @@ function AppRoutes() {
       <Routes>
         {/* Public */}
         <Route path="/" element={<LandingPage />} />
+        <Route path="/market-prices" element={<PublicMarketPrices />} />
         <Route path="/login" element={<GuestRoute><LoginPage /></GuestRoute>} />
         <Route path="/register" element={<GuestRoute><RegisterPage /></GuestRoute>} />
 
@@ -128,6 +131,7 @@ function AppRoutes() {
 export default function App() {
   return (
     <BrowserRouter>
+      <ScrollToTop />
       <AuthProvider>
         <AppRoutes />
       </AuthProvider>

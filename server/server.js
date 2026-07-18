@@ -34,8 +34,10 @@ if (missingEnvVars.length > 0) {
   process.exit(1);
 }
 
-if (!process.env.SMS_PROVIDER || process.env.SMS_PROVIDER === 'console') {
-  console.warn('⚠️ WARNING: SMS_PROVIDER is set to "console". OTPs will be logged to the terminal (development mode).');
+if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
+  console.warn('⚠️ WARNING: EMAIL_USER or EMAIL_PASS is not set. Email OTP will not work.');
+} else {
+  console.log('✅ Email service configured for:', process.env.EMAIL_USER);
 }
 
 // Connect to MongoDB

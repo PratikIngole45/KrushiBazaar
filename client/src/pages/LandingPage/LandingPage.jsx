@@ -160,7 +160,7 @@ export default function LandingPage() {
       </section>
 
       {/* How It Works */}
-      <section className="section how-it-works">
+      <section id="how-it-works" className="section how-it-works">
         <div className="container">
           <h2 className="section-title">How KrushiBazaar Works</h2>
           <p className="section-subtitle">
@@ -202,7 +202,7 @@ export default function LandingPage() {
       </section>
 
       {/* Features */}
-      <section className="section features-section">
+      <section id="features" className="section features-section">
         <div className="container">
           <h2 className="section-title">Everything You Need</h2>
           <p className="section-subtitle">
@@ -294,20 +294,20 @@ export default function LandingPage() {
               <h4>Platform</h4>
               <Link to="/register">Register</Link>
               <Link to="/login">Login</Link>
-              <a href="#features">Features</a>
-              <a href="#how-it-works">How It Works</a>
+              <a href="/#features">Features</a>
+              <a href="/#how-it-works">How It Works</a>
             </div>
             <div className="footer-links-group">
               <h4>For Farmers</h4>
-              <a href="#">Sell Crops</a>
-              <a href="#">Market Prices</a>
-              <a href="#">Government Schemes</a>
-              <a href="#">Weather Updates</a>
+              <Link to="/register?role=farmer">Sell Crops</Link>
+              <Link to="/market-prices">Market Prices</Link>
+              <Link to="/register?role=farmer">Government Schemes</Link>
+              <Link to="/register?role=farmer">Weather Updates</Link>
             </div>
             <div className="footer-links-group">
               <h4>Contact</h4>
-              <a href="mailto:support@krushibazaar.com">support@krushibazaar.com</a>
-              <a href="tel:+919876543210">+91 98765 43210</a>
+              <a href="mailto:krushibazzar01@gmail.com">krushibazzar01@gmail.com</a>
+              <a href="tel:+918788880380">+91 8788880380</a>
               <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Akola, Maharashtra, India</p>
             </div>
           </div>

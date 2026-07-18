@@ -36,6 +36,9 @@ export default function Navbar() {
         <div className={`navbar-menu ${mobileOpen ? 'active' : ''}`}>
           {!isAuthenticated ? (
             <>
+              <Link to="/market-prices" className="nav-link" onClick={() => setMobileOpen(false)}>
+                Market Prices
+              </Link>
               <Link to="/login" className="nav-link" onClick={() => setMobileOpen(false)}>
                 Login
               </Link>

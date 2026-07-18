@@ -14,6 +14,7 @@ export default function RegisterPage() {
   const [form, setForm] = useState({
     role: initialRole,
     mobile: '',
+    email: '',
     password: '',
     confirmPassword: '',
     otp: '',
@@ -55,7 +56,7 @@ export default function RegisterPage() {
 
   const handleResendOtp = async () => {
     if (resendCooldown > 0) return;
-    const res = await resendOtp(form.mobile);
+    const res = await resendOtp(form.email);
     if (res.success) {
       startCooldown(60);
       setErrors((prev) => ({ ...prev, otp: '' }));
@@ -82,6 +83,7 @@ export default function RegisterPage() {
   const validateStep1 = () => {
     const err = {};
     if (!form.mobile || !/^[6-9]\d{9}$/.test(form.mobile)) err.mobile = 'Enter valid 10-digit mobile number';
+    if (!form.email || !/^\S+@\S+\.\S+$/.test(form.email)) err.email = 'Enter a valid email address';
     if (!form.password || form.password.length < 6) err.password = 'Password must be at least 6 characters';
     if (form.password !== form.confirmPassword) err.confirmPassword = 'Passwords do not match';
     setErrors(err);
@@ -114,15 +116,15 @@ export default function RegisterPage() {
 
   const handleNext = async () => {
     if (step === 1 && validateStep1()) {
-      const res = await sendOtp(form.mobile);
+      const res = await sendOtp(form.email);
       if (res.success) {
         startCooldown(60);
         setStep(2);
       } else {
-        setErrors({ mobile: res.error });
+        setErrors({ email: res.error });
       }
     } else if (step === 2 && validateStep2()) {
-      const res = await verifyOtp(form.mobile, form.otp);
+      const res = await verifyOtp(form.email, form.otp);
       if (res.success) {
         setStep(3);
       } else {
@@ -137,6 +139,7 @@ export default function RegisterPage() {
     
     const result = await register({
       mobileNumber: form.mobile,
+      email: form.email,
       password: form.password,
       role: form.role,
       name: form.name,
@@ -155,7 +158,7 @@ export default function RegisterPage() {
     }
   };
 
-  const stepLabels = ['Account Setup', 'Verify OTP', 'Profile Setup'];
+  const stepLabels = ['Account Setup', 'Verify Email', 'Profile Setup'];
 
   return (
     <div className="auth-page">
@@ -168,7 +171,7 @@ export default function RegisterPage() {
             <div className="auth-features-list">
               <div className="auth-feature-item">✅ Free Registration</div>
               <div className="auth-feature-item">🔒 Secure & Verified</div>
-              <div className="auth-feature-item">📱 OTP Verification</div>
+              <div className="auth-feature-item">✉️ Email Verification</div>
               <div className="auth-feature-item">🚀 Start in 2 Minutes</div>
             </div>
           </div>
@@ -218,6 +221,12 @@ export default function RegisterPage() {
                   </div>
 
                   <div className="form-group">
+                    <label className="form-label">Email Address</label>
+                    <input type="email" name="email" className={`form-input ${errors.email ? 'input-error' : ''}`} placeholder="Enter your email" value={form.email} onChange={handleChange} />
+                    {errors.email && <span className="form-error">{errors.email}</span>}
+                  </div>
+
+                  <div className="form-group">
                     <label className="form-label">Password</label>
                     <div style={{ position: 'relative' }}>
                       <input type={showPassword ? 'text' : 'password'} name="password" className={`form-input ${errors.password ? 'input-error' : ''}`} placeholder="Min 6 characters" value={form.password} onChange={handleChange} style={{ paddingRight: '40px' }} />
@@ -249,8 +258,8 @@ export default function RegisterPage() {
               {step === 2 && (
                 <div className="animate-fade-in">
                   <div className="otp-sent-info">
-                    <div className="otp-icon">📱</div>
-                    <p>We've sent a 6-digit OTP to <strong>+91 {form.mobile}</strong></p>
+                    <div className="otp-icon">✉️</div>
+                    <p>We've sent a 6-digit OTP to <strong>{form.email}</strong></p>
                   </div>
 
                   <div className="form-group">

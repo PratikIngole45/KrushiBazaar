@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
+import './WeatherWidget.css';
 
 export default function WeatherWidget() {
   const [weather, setWeather] = useState(null);
+  const [locationName, setLocationName] = useState('Local');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -14,6 +16,19 @@ export default function WeatherWidget() {
           `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,rain,showers,snowfall,weather_code,cloud_cover,pressure_msl,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=auto`
         );
         setWeather(data);
+
+        // Fetch Location Name
+        try {
+          const locRes = await axios.get(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`);
+          if (locRes.data && locRes.data.city) {
+            setLocationName(locRes.data.city);
+          } else if (locRes.data && locRes.data.locality) {
+            setLocationName(locRes.data.locality);
+          }
+        } catch (locErr) {
+          console.error("Reverse geocoding failed", locErr);
+        }
+
       } catch (err) {
         setError('Failed to load weather data');
         console.error(err);
@@ -39,7 +54,7 @@ export default function WeatherWidget() {
 
   if (loading) {
     return (
-      <div className="card" style={{ display: 'flex', justifyContent: 'center', padding: 'var(--space-6)' }}>
+      <div className="weather-loading">
         <div className="spinner"></div>
       </div>
     );
@@ -47,8 +62,8 @@ export default function WeatherWidget() {
 
   if (error || !weather) {
     return (
-      <div className="card" style={{ padding: 'var(--space-4)', background: '#fff3e0', borderLeft: '4px solid #ff9800' }}>
-        <p style={{ margin: 0 }}>⚠️ Unable to load weather. Using default location.</p>
+      <div className="weather-error">
+        <p style={{ margin: 0, color: '#f59e0b', fontWeight: 600 }}>⚠️ Unable to load weather.</p>
       </div>
     );
   }
@@ -71,39 +86,47 @@ export default function WeatherWidget() {
 
   // Simple Agricultural Alert logic
   let alertMsg = null;
-  if (precipitation > 10) alertMsg = "🌧️ Heavy rain expected today. Ensure proper drainage.";
-  else if (todayMax > 38) alertMsg = "🔥 High temperature warning. Increase irrigation frequency.";
-  else if (current.wind_speed_10m > 30) alertMsg = "💨 Strong winds detected. Secure tall crops.";
+  if (precipitation > 10) alertMsg = "Heavy rain expected today. Ensure proper drainage.";
+  else if (todayMax > 38) alertMsg = "High temperature warning. Increase irrigation frequency.";
+  else if (current.wind_speed_10m > 30) alertMsg = "Strong winds detected. Secure tall crops.";
 
   return (
-    <div className="card" style={{ background: 'linear-gradient(to right bottom, #e3f2fd, #bbdefb)', border: 'none' }}>
-      <h3 style={{ margin: '0 0 var(--space-3) 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
-        🌤️ Local Weather
-      </h3>
+    <div className="weather-widget">
+      <div className="weather-header">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.243-4.243a8 8 0 1111.314 0z"></path>
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
+        </svg>
+        {locationName} Weather
+      </div>
       
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-4)' }}>
-          <div style={{ fontSize: '3rem', lineHeight: 1 }}>{icon}</div>
+      <div className="weather-body">
+        <div className="weather-main">
+          <div className="weather-icon">{icon}</div>
           <div>
-            <div style={{ fontSize: '2rem', fontWeight: 700, color: '#1565c0' }}>
-              {current.temperature_2m}°C
+            <div className="weather-temp">
+              {Math.round(current.temperature_2m)}°
             </div>
-            <div style={{ fontSize: '0.9rem', color: '#1976d2', fontWeight: 500 }}>
-              {desc} • Feels like {current.apparent_temperature}°C
+            <div className="weather-desc">
+              {desc} • Feels like {Math.round(current.apparent_temperature)}°
             </div>
           </div>
         </div>
         
-        <div style={{ textAlign: 'right', fontSize: '0.9rem', color: '#1565c0' }}>
-          <div>H: <strong>{todayMax}°C</strong> L: <strong>{todayMin}°C</strong></div>
-          <div>Humidity: <strong>{current.relative_humidity_2m}%</strong></div>
-          <div>Wind: <strong>{current.wind_speed_10m} km/h</strong></div>
+        <div className="weather-details">
+          <div className="weather-details-row">
+            <div>H: <span>{Math.round(todayMax)}°</span></div>
+            <div>L: <span>{Math.round(todayMin)}°</span></div>
+          </div>
+          <div>Humidity: <span>{current.relative_humidity_2m}%</span></div>
+          <div>Wind: <span>{Math.round(current.wind_speed_10m)} km/h</span></div>
         </div>
       </div>
 
       {alertMsg && (
-        <div style={{ marginTop: 'var(--space-3)', padding: 'var(--space-2) var(--space-3)', background: 'rgba(255,255,255,0.7)', borderRadius: 'var(--radius-sm)', fontSize: '0.9rem', fontWeight: 500, color: '#d32f2f' }}>
-          {alertMsg}
+        <div className="weather-alert">
+          <div className="weather-alert-icon">⚠️</div>
+          <div>{alertMsg}</div>
         </div>
       )}
     </div>
