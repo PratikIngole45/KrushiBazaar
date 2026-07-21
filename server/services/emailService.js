@@ -9,21 +9,7 @@ let transporter = null;
  * @returns {boolean} - Whether the email was sent successfully
  */
 export const sendOTPEmail = async (email, otp) => {
-  if (!transporter) {
-    transporter = nodemailer.createTransport({
-      service: 'gmail',
-      auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS,
-      },
-    });
-  }
-
-  const mailOptions = {
-    from: `"KrushiBazaar 🌾" <${process.env.EMAIL_USER}>`,
-    to: email,
-    subject: `${otp} is your KrushiBazaar verification code`,
-    html: `
+  const htmlContent = `
       <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 480px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,0.08);">
         <!-- Header -->
         <div style="background: linear-gradient(135deg, #2d6a4f 0%, #40916c 100%); padding: 32px 24px; text-align: center;">
@@ -55,15 +41,53 @@ export const sendOTPEmail = async (email, otp) => {
           </p>
         </div>
       </div>
-    `,
-  };
+    `;
 
   try {
-    await transporter.sendMail(mailOptions);
-    console.log(`✅ OTP email sent to ${email}`);
+    // If we have a Brevo API key, use their HTTP API (Bypasses Render's Port 465 firewall)
+    if (process.env.BREVO_API_KEY) {
+      const { default: axios } = await import('axios');
+      const payload = {
+        sender: { name: 'KrushiBazaar', email: process.env.EMAIL_USER || 'noreply@krushibazaar.com' },
+        to: [{ email: email }],
+        subject: `${otp} is your KrushiBazaar verification code`,
+        htmlContent: htmlContent
+      };
+
+      await axios.post('https://api.brevo.com/v3/smtp/email', payload, {
+        headers: {
+          'api-key': process.env.BREVO_API_KEY,
+          'Content-Type': 'application/json'
+        }
+      });
+      
+      console.log(`✅ OTP email sent to ${email} via Brevo HTTP API`);
+      return true;
+    } 
+    
+    // Fallback: Local development using Nodemailer + Gmail
+    if (!transporter) {
+      transporter = nodemailer.createTransport({
+        service: 'gmail',
+        auth: {
+          user: process.env.EMAIL_USER,
+          pass: process.env.EMAIL_PASS,
+        },
+      });
+    }
+
+    await transporter.sendMail({
+      from: `"KrushiBazaar 🌾" <${process.env.EMAIL_USER}>`,
+      to: email,
+      subject: `${otp} is your KrushiBazaar verification code`,
+      html: htmlContent,
+    });
+
+    console.log(`✅ OTP email sent to ${email} via Nodemailer`);
     return true;
+
   } catch (error) {
-    console.error('❌ Email send error:', error.message);
+    console.error('❌ Email send error:', error.response?.data || error.message);
     return false;
   }
 };
