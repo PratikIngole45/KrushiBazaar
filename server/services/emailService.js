@@ -55,6 +55,7 @@ export const sendOTPEmail = async (email, otp) => {
         accessToken: process.env.EMAILJS_PRIVATE_KEY,
         template_params: {
           to_email: email,
+          email: email,
           otp_code: otp
         }
       };
