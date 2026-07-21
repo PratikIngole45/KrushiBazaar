@@ -44,24 +44,28 @@ export const sendOTPEmail = async (email, otp) => {
     `;
 
   try {
-    // If we have a Brevo API key, use their HTTP API (Bypasses Render's Port 465 firewall)
-    if (process.env.BREVO_API_KEY) {
+    // If we have EmailJS configured, use their HTTP API (Bypasses Render's Port 465 firewall & DMARC issues)
+    if (process.env.EMAILJS_SERVICE_ID) {
       const { default: axios } = await import('axios');
+      
       const payload = {
-        sender: { name: 'KrushiBazaar', email: process.env.EMAIL_USER || 'noreply@krushibazaar.com' },
-        to: [{ email: email }],
-        subject: `${otp} is your KrushiBazaar verification code`,
-        htmlContent: htmlContent
+        service_id: process.env.EMAILJS_SERVICE_ID,
+        template_id: process.env.EMAILJS_TEMPLATE_ID,
+        user_id: process.env.EMAILJS_PUBLIC_KEY,
+        accessToken: process.env.EMAILJS_PRIVATE_KEY,
+        template_params: {
+          to_email: email,
+          otp_code: otp
+        }
       };
 
-      await axios.post('https://api.brevo.com/v3/smtp/email', payload, {
+      await axios.post('https://api.emailjs.com/api/v1.0/email/send', payload, {
         headers: {
-          'api-key': process.env.BREVO_API_KEY,
           'Content-Type': 'application/json'
         }
       });
       
-      console.log(`✅ OTP email sent to ${email} via Brevo HTTP API`);
+      console.log(`✅ OTP email sent to ${email} via EmailJS`);
       return true;
     } 
     
