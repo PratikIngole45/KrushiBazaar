@@ -9,9 +9,24 @@ const errorHandler = (err, req, res, next) => {
   const statusCode = res.statusCode === 200 ? 500 : res.statusCode;
   res.status(statusCode);
 
+  // In production, hide internal error messages for 500 errors
+  // Only application-level errors (4xx) should expose their message
+  const isProduction = process.env.NODE_ENV === 'production';
+  const isServerError = statusCode >= 500;
+
+  // Log all errors server-side for debugging
+  if (isServerError) {
+    console.error(`[ERROR] ${statusCode} ${req.method} ${req.originalUrl}:`, err.message);
+    if (err.stack) {
+      console.error(err.stack);
+    }
+  }
+
   res.json({
-    message: err.message,
-    stack: process.env.NODE_ENV === 'production' ? null : err.stack,
+    message: isProduction && isServerError
+      ? 'Something went wrong. Please try again later.'
+      : err.message,
+    stack: isProduction ? undefined : err.stack,
   });
 };
 

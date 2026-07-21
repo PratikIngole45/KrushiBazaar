@@ -1,6 +1,7 @@
 import express from 'express';
 import { getSystemStats, getUsers, toggleUserStatus } from '../controllers/adminController.js';
 import { protect, authorizeRoles } from '../middleware/authMiddleware.js';
+import { validateMongoId } from '../middleware/validators.js';
 
 const router = express.Router();
 
@@ -10,6 +11,6 @@ router.use(authorizeRoles('admin'));
 
 router.get('/stats', getSystemStats);
 router.get('/users', getUsers);
-router.put('/users/:id/status', toggleUserStatus);
+router.put('/users/:id/status', validateMongoId, toggleUserStatus);
 
 export default router;

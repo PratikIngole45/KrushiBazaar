@@ -7,7 +7,7 @@ import './AuthPages.css';
 
 export default function LoginPage() {
   const [activeTab, setActiveTab] = useState('farmer');
-  const [form, setForm] = useState({ mobile: '', password: '' });
+  const [form, setForm] = useState({ loginId: '', password: '' });
   const [errors, setErrors] = useState({});
   const { login, loading } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
@@ -94,7 +94,11 @@ export default function LoginPage() {
 
   const validate = () => {
     const err = {};
-    if (!form.mobile || !/^[6-9]\d{9}$/.test(form.mobile)) err.mobile = 'Enter valid 10-digit mobile number';
+    const isEmail = /^\S+@\S+\.\S+$/.test(form.loginId);
+    const isMobile = /^[6-9]\d{9}$/.test(form.loginId);
+    if (!form.loginId || (!isEmail && !isMobile)) {
+      err.loginId = 'Enter a valid email or 10-digit mobile number';
+    }
     if (!form.password || form.password.length < 6) err.password = 'Password must be at least 6 characters';
     setErrors(err);
     return Object.keys(err).length === 0;
@@ -104,11 +108,11 @@ export default function LoginPage() {
     e.preventDefault();
     if (!validate()) return;
 
-    const result = await login(form.mobile, form.password);
+    const result = await login(form.loginId, form.password);
     if (result.success) {
       navigate(activeTab === 'farmer' ? '/farmer/dashboard' : '/buyer/dashboard');
     } else {
-      setErrors({ general: 'Mobile number or password is wrong.' });
+      setErrors({ general: 'Email, mobile number, or password is wrong.' });
     }
   };
 
@@ -155,21 +159,20 @@ export default function LoginPage() {
 
             <form onSubmit={handleSubmit}>
               <div className="form-group">
-                <label className="form-label">Mobile Number</label>
+                <label className="form-label">Email or Mobile Number</label>
                 <div className="input-with-prefix">
-                  <span className="input-prefix">+91</span>
+                  <span className="input-prefix">👤</span>
                   <input
-                    type="tel"
-                    name="mobile"
-                    className={`form-input ${errors.mobile ? 'input-error' : ''}`}
-                    placeholder="Enter 10-digit mobile number"
-                    value={form.mobile}
+                    type="text"
+                    name="loginId"
+                    className={`form-input ${errors.loginId ? 'input-error' : ''}`}
+                    placeholder="Enter email or 10-digit mobile number"
+                    value={form.loginId}
                     onChange={handleChange}
-                    maxLength={10}
                   />
                 </div>
-                {errors.mobile && !errors.mobile.includes('suspended') && (
-                  <span className="form-error">{errors.mobile}</span>
+                {errors.loginId && !errors.loginId.includes('suspended') && (
+                  <span className="form-error">{errors.loginId}</span>
                 )}
               </div>
 
@@ -224,7 +227,7 @@ export default function LoginPage() {
         </div>
       </div>
 
-      {errors.mobile && errors.mobile.includes('suspended') && (
+      {errors.loginId && errors.loginId.includes('suspended') && (
         <div className="modal-overlay">
           <div className="modal-content" style={{ maxWidth: '400px', textAlign: 'center', padding: '30px 20px' }}>
             <div style={{ fontSize: '3rem', marginBottom: '15px' }}>🚫</div>
@@ -287,8 +290,8 @@ export default function LoginPage() {
               )}
               <form onSubmit={handleAppealSubmit}>
                 <div className="form-group">
-                  <label className="form-label">Your Mobile Number</label>
-                  <input type="text" className="form-input" value={form.mobile} disabled />
+                  <label className="form-label">Your Email or Mobile Number</label>
+                  <input type="text" className="form-input" value={form.loginId} disabled />
                 </div>
                 <div className="form-group">
                   <label className="form-label">Appeal Message</label>

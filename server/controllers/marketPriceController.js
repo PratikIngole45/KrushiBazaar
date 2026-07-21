@@ -1,5 +1,6 @@
 import asyncHandler from 'express-async-handler';
 import MarketPrice from '../models/MarketPrice.js';
+import { escapeRegex } from '../middleware/validators.js';
 
 // @desc    Get all market prices (with filters)
 // @route   GET /api/market-prices
@@ -11,12 +12,13 @@ const getMarketPrices = asyncHandler(async (req, res) => {
 
   if (state) query.state = state;
   if (district) query.district = district;
-  if (crop) query.cropName = { $regex: crop, $options: 'i' };
+  if (crop) query.cropName = { $regex: escapeRegex(crop), $options: 'i' };
   
   if (search) {
+    const safeSearch = escapeRegex(search);
     query.$or = [
-      { cropName: { $regex: search, $options: 'i' } },
-      { marketName: { $regex: search, $options: 'i' } }
+      { cropName: { $regex: safeSearch, $options: 'i' } },
+      { marketName: { $regex: safeSearch, $options: 'i' } }
     ];
   }
 

@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 const MessageSchema = new mongoose.Schema({
   chatId: { type: mongoose.Schema.Types.ObjectId, ref: 'Chat', required: true },
   senderId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  text: { type: String, required: true },
+  text: { type: String, required: true, minlength: 1, maxlength: 2000 },
   isRead: { type: Boolean, default: false },
   status: { type: String, enum: ['sent', 'delivered', 'seen'], default: 'sent' },
   seenAt: { type: Date },

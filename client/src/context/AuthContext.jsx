@@ -28,8 +28,10 @@ export function AuthProvider({ children }) {
   // Global Socket Connection
   useEffect(() => {
     if (user) {
-      const socketInstance = io(SOCKET_URL);
-      socketInstance.emit('setup', user);
+      const socketInstance = io(SOCKET_URL, {
+        auth: { token: user.token },
+      });
+      socketInstance.emit('setup');
       
       // Listen for global incoming messages to trigger notifications and delivery receipts
       socketInstance.on('message recieved', (newMessageReceived) => {
@@ -62,11 +64,11 @@ export function AuthProvider({ children }) {
     delete axios.defaults.headers.common['Authorization'];
   }
 
-  const login = useCallback(async (mobileNumber, password) => {
+  const login = useCallback(async (loginId, password) => {
     setLoading(true);
     setError(null);
     try {
-      const response = await axios.post(`${API_URL}/login`, { mobileNumber, password });
+      const response = await axios.post(`${API_URL}/login`, { loginId, password });
       setUser(response.data);
       localStorage.setItem('krushibazaar_user', JSON.stringify(response.data));
       return { success: true, user: response.data };
@@ -101,24 +103,31 @@ export function AuthProvider({ children }) {
   }, []);
 
   const sendOtp = useCallback(async (email) => {
+    setLoading(true);
     try {
       await axios.post(`${API_URL}/send-otp`, { email });
       return { success: true };
     } catch (err) {
       return { success: false, error: err.response?.data?.message || 'Failed to send OTP' };
+    } finally {
+      setLoading(false);
     }
   }, []);
 
   const verifyOtp = useCallback(async (email, otp) => {
+    setLoading(true);
     try {
       await axios.post(`${API_URL}/verify-otp`, { email, otp });
       return { success: true };
     } catch (err) {
       return { success: false, error: err.response?.data?.message || 'Invalid OTP' };
+    } finally {
+      setLoading(false);
     }
   }, []);
 
   const resendOtp = useCallback(async (email) => {
+    setLoading(true);
     try {
       await axios.post(`${API_URL}/resend-otp`, { email });
       return { success: true };
@@ -129,6 +138,8 @@ export function AuthProvider({ children }) {
         error: data?.message || 'Failed to resend OTP',
         waitTime: data?.waitTime || 0,
       };
+    } finally {
+      setLoading(false);
     }
   }, []);
 

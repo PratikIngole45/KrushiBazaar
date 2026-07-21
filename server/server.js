@@ -1,6 +1,8 @@
 import express from 'express';
 import dotenv from 'dotenv';
 import cors from 'cors';
+import helmet from 'helmet';
+import morgan from 'morgan';
 import connectDB from './config/db.js';
 import { notFound, errorHandler } from './middleware/errorMiddleware.js';
 import authRoutes from './routes/authRoutes.js';
@@ -37,7 +39,7 @@ if (missingEnvVars.length > 0) {
 if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
   console.warn('⚠️ WARNING: EMAIL_USER or EMAIL_PASS is not set. Email OTP will not work.');
 } else {
-  console.log('✅ Email service configured for:', process.env.EMAIL_USER);
+  console.log('✅ Email service configured.');
 }
 
 // Connect to MongoDB
@@ -47,14 +49,47 @@ const app = express();
 const httpServer = createServer(app);
 const io = configureSocket(httpServer);
 
-// Middleware
-app.use(cors());
+// ─── Security Middleware ──────────────────────────────────────
+
+// Helmet: Set security HTTP headers (CSP, HSTS, X-Frame-Options, etc.)
+app.use(helmet());
+
+// CORS: Restrict to known origins only
+const allowedOrigins = [
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+];
+if (process.env.FRONTEND_URL) {
+  allowedOrigins.push(process.env.FRONTEND_URL);
+}
+app.use(cors({
+  origin: (origin, callback) => {
+    // Allow requests with no origin (mobile apps, curl, server-to-server)
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+}));
+
+// Body parsing with size limits
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ limit: '5mb', extended: true }));
 
+// HTTP request logging (dev mode: colored concise output; production: combined format)
+if (process.env.NODE_ENV === 'development') {
+  app.use(morgan('dev'));
+} else {
+  app.use(morgan('combined'));
+}
+
 // Default Route
 app.get('/', (req, res) => {
-  res.send('KrushiBazaar API is running...');
+  res.json({ status: 'KrushiBazaar API is running', environment: process.env.NODE_ENV });
 });
 
 // Routes

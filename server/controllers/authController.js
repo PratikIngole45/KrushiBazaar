@@ -12,7 +12,7 @@ import { sendOTPEmail } from '../services/emailService.js';
 const registerUser = asyncHandler(async (req, res) => {
   const { mobileNumber, email, password, role, name, state, district, taluka, village, companyName, buyerType } = req.body;
 
-  const userExists = await User.findOne({ $or: [{ mobileNumber }, { email }] });
+  const userExists = await User.findOne({ email });
 
   if (userExists) {
     // Self-healing: Check if the user has a profile. If not, it was a failed registration, so we delete it.
@@ -26,13 +26,8 @@ const registerUser = asyncHandler(async (req, res) => {
     if (!profileExists) {
       await User.findByIdAndDelete(userExists._id);
     } else {
-      if (userExists.mobileNumber === mobileNumber) {
-        res.status(400);
-        throw new Error('User already exists with this mobile number');
-      } else {
-        res.status(400);
-        throw new Error('User already exists with this email address');
-      }
+      res.status(400);
+      throw new Error('User already exists with this email address');
     }
   }
 
@@ -42,7 +37,7 @@ const registerUser = asyncHandler(async (req, res) => {
     email,
     password,
     role,
-    isPhoneVerified: true 
+    isPhoneVerified: true
   });
 
   if (user) {
@@ -91,47 +86,62 @@ const registerUser = asyncHandler(async (req, res) => {
 // @route   POST /api/auth/login
 // @access  Public
 const loginUser = asyncHandler(async (req, res) => {
-  const { mobileNumber, password } = req.body;
+  const { loginId, password } = req.body;
 
-  // Find user and explicitly select password field (since it is select: false in model)
-  const user = await User.findOne({ mobileNumber }).select('+password');
+  // Find ALL users by either email or mobileNumber (since mobileNumber is not unique)
+  const users = await User.find({
+    $or: [
+      { email: loginId },
+      { mobileNumber: loginId }
+    ]
+  }).select('+password');
 
-  if (user && (await user.matchPassword(password))) {
-    if (!user.isActive) {
+  let validUser = null;
+
+  // Check which account matches the provided password
+  for (const u of users) {
+    if (await u.matchPassword(password)) {
+      validUser = u;
+      break; // Found the right account!
+    }
+  }
+
+  if (validUser) {
+    if (!validUser.isActive) {
       res.status(403);
       throw new Error('Your account has been suspended by an administrator.');
     }
-    
+
     // Fetch profile data based on role
     let profileData = null;
     let name = 'User';
-    if (user.role === 'farmer') {
-      profileData = await FarmerProfile.findOne({ userId: user._id });
+    if (validUser.role === 'farmer') {
+      profileData = await FarmerProfile.findOne({ userId: validUser._id });
       name = profileData?.fullName;
-    } else if (user.role === 'buyer') {
-      profileData = await BuyerProfile.findOne({ userId: user._id });
+    } else if (validUser.role === 'buyer') {
+      profileData = await BuyerProfile.findOne({ userId: validUser._id });
       name = profileData?.fullName;
-    } else if (user.role === 'admin') {
+    } else if (validUser.role === 'admin') {
       name = 'Admin';
     }
 
     res.json({
-      _id: user._id,
-      mobileNumber: user.mobileNumber,
-      role: user.role,
+      _id: validUser._id,
+      mobileNumber: validUser.mobileNumber,
+      role: validUser.role,
       name: name,
       profileId: profileData ? profileData._id : null,
-      token: generateToken(user._id),
+      token: generateToken(validUser._id),
     });
   } else {
     res.status(401);
-    throw new Error('Invalid mobile number or password');
+    throw new Error('Invalid email address or password');
   }
 });
 
 // ─── OTP Helpers ──────────────────────────────────────────────
 
-const OTP_COOLDOWN_SECONDS = 60; // Minimum gap between OTP sends for same email
+const OTP_COOLDOWN_SECONDS = 30; // Minimum gap between OTP sends for same email
 const OTP_MAX_ATTEMPTS = 5;      // Max OTPs per email within the cooldown window
 
 /**
@@ -174,6 +184,25 @@ const sendOtp = asyncHandler(async (req, res) => {
   if (!email || !/^\S+@\S+\.\S+$/.test(email)) {
     res.status(400);
     throw new Error('Valid email address is required');
+  }
+
+  // Prevent OTP sending if email is already registered with a valid profile
+  const userExists = await User.findOne({ email });
+  if (userExists) {
+    let profileExists = null;
+    if (userExists.role === 'farmer') {
+      profileExists = await FarmerProfile.findOne({ userId: userExists._id });
+    } else if (userExists.role === 'buyer') {
+      profileExists = await BuyerProfile.findOne({ userId: userExists._id });
+    }
+
+    if (profileExists) {
+      res.status(400);
+      throw new Error(`User already registered with email address ${email}`);
+    } else {
+      // If no profile, it's an orphaned user from a failed registration. Allow OTP.
+      await User.findByIdAndDelete(userExists._id);
+    }
   }
 
   const result = await generateAndSendOTP(email);
@@ -237,6 +266,17 @@ const verifyOtp = asyncHandler(async (req, res) => {
     await OTP.deleteOne({ _id: record._id });
     res.status(200).json({ message: 'OTP verified successfully' });
   } else {
+    // Track failed attempts — delete OTP after too many failures
+    const existingOtp = await OTP.findOne({ email });
+    if (existingOtp) {
+      existingOtp.attempts = (existingOtp.attempts || 0) + 1;
+      if (existingOtp.attempts >= 5) {
+        await OTP.deleteOne({ _id: existingOtp._id });
+        res.status(400);
+        throw new Error('Too many failed attempts. Please request a new OTP.');
+      }
+      await existingOtp.save();
+    }
     res.status(400);
     throw new Error('Invalid or expired OTP');
   }
@@ -256,8 +296,21 @@ const verifyResetOtp = asyncHandler(async (req, res) => {
   const record = await OTP.findOne({ email, otp });
 
   if (record) {
-    res.status(200).json({ message: 'OTP is valid' });
+    // Delete OTP after successful verification to prevent reuse
+    await OTP.deleteOne({ _id: record._id });
+    res.status(200).json({ message: 'OTP is valid', verified: true });
   } else {
+    // Track failed attempts
+    const existingOtp = await OTP.findOne({ email });
+    if (existingOtp) {
+      existingOtp.attempts = (existingOtp.attempts || 0) + 1;
+      if (existingOtp.attempts >= 5) {
+        await OTP.deleteOne({ _id: existingOtp._id });
+        res.status(400);
+        throw new Error('Too many failed attempts. Please request a new OTP.');
+      }
+      await existingOtp.save();
+    }
     res.status(400);
     throw new Error('Invalid or expired OTP');
   }
@@ -274,25 +327,21 @@ const forgotPassword = asyncHandler(async (req, res) => {
     throw new Error('Valid email address is required');
   }
 
+  // Return generic message to prevent account enumeration
+  // (don't reveal whether the email exists in the system)
   const user = await User.findOne({ email });
-  if (!user) {
-    res.status(404);
-    throw new Error('No account found with this email address');
+
+  if (user) {
+    // Only send OTP if user exists, but always return the same response
+    const result = await generateAndSendOTP(email);
+    if (result.cooldown) {
+      res.status(429);
+      throw new Error(`Please wait ${result.waitTime} seconds before requesting another OTP`);
+    }
   }
 
-  const result = await generateAndSendOTP(email);
-
-  if (result.cooldown) {
-    res.status(429);
-    throw new Error(`Please wait ${result.waitTime} seconds before requesting another OTP`);
-  }
-
-  if (result.success) {
-    res.status(200).json({ message: 'OTP sent successfully to your email' });
-  } else {
-    res.status(500);
-    throw new Error('Failed to send OTP email');
-  }
+  // Always return success to prevent account enumeration
+  res.status(200).json({ message: 'If an account exists with this email, an OTP has been sent.' });
 });
 
 // @desc    Reset Password
@@ -305,7 +354,7 @@ const resetPassword = asyncHandler(async (req, res) => {
     res.status(400);
     throw new Error('Email, OTP, and new password are required');
   }
-  
+
   if (newPassword.length < 6) {
     res.status(400);
     throw new Error('Password must be at least 6 characters');

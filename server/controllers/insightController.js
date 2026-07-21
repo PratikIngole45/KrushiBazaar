@@ -1,5 +1,6 @@
 import asyncHandler from 'express-async-handler';
 import MarketPrice from '../models/MarketPrice.js';
+import { escapeRegex } from '../middleware/validators.js';
 
 // @desc    Get AI price recommendation for a crop
 // @route   GET /api/insights/price-recommendation
@@ -16,8 +17,8 @@ export const getPriceRecommendation = asyncHandler(async (req, res) => {
   let nearbyAvg = 0;
   if (district) {
     const nearbyPrices = await MarketPrice.find({ 
-      cropName: { $regex: new RegExp(cropName, 'i') }, 
-      district: { $regex: new RegExp(district, 'i') } 
+      cropName: { $regex: new RegExp(escapeRegex(cropName), 'i') }, 
+      district: { $regex: new RegExp(escapeRegex(district), 'i') } 
     });
     if (nearbyPrices.length > 0) {
       nearbyAvg = nearbyPrices.reduce((acc, curr) => acc + curr.avgPrice, 0) / nearbyPrices.length;
@@ -28,8 +29,8 @@ export const getPriceRecommendation = asyncHandler(async (req, res) => {
   let stateAvg = 0;
   if (state) {
     const statePrices = await MarketPrice.find({ 
-      cropName: { $regex: new RegExp(cropName, 'i') }, 
-      state: { $regex: new RegExp(state, 'i') } 
+      cropName: { $regex: new RegExp(escapeRegex(cropName), 'i') }, 
+      state: { $regex: new RegExp(escapeRegex(state), 'i') } 
     });
     if (statePrices.length > 0) {
       stateAvg = statePrices.reduce((acc, curr) => acc + curr.avgPrice, 0) / statePrices.length;

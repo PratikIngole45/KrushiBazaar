@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { getStates, getDistricts, getTalukas } from '../../data/indianLocations';
@@ -31,7 +32,9 @@ export default function RegisterPage() {
   });
   const [errors, setErrors] = useState({});
   const [resendCooldown, setResendCooldown] = useState(0);
+  const [alreadyRegistered, setAlreadyRegistered] = useState(null);
   const cooldownRef = useRef(null);
+  const lastSentEmailRef = useRef('');
   const { register, sendOtp, resendOtp, verifyOtp, loading, error } = useAuth();
   const navigate = useNavigate();
 
@@ -58,7 +61,7 @@ export default function RegisterPage() {
     if (resendCooldown > 0) return;
     const res = await resendOtp(form.email);
     if (res.success) {
-      startCooldown(60);
+      startCooldown(30);
       setErrors((prev) => ({ ...prev, otp: '' }));
     } else {
       if (res.waitTime > 0) {
@@ -116,12 +119,29 @@ export default function RegisterPage() {
 
   const handleNext = async () => {
     if (step === 1 && validateStep1()) {
-      const res = await sendOtp(form.email);
-      if (res.success) {
-        startCooldown(60);
+      // If the user went back to Step 1 but didn't change their email, and we are still in the cooldown period,
+      // just seamlessly transition them back to Step 2 without hitting the API and causing a rate-limit error.
+      if (form.email === lastSentEmailRef.current && resendCooldown > 0) {
         setStep(2);
+        setErrors((prev) => ({ ...prev, email: '' }));
+        return;
+      }
+
+      const res = await sendOtp(form.email);
+      
+      // If success OR if backend says OTP was recently sent (cooldown error), proceed to Step 2!
+      if (res.success || (res.error && res.error.includes('Please wait'))) {
+        lastSentEmailRef.current = form.email;
+        // Only restart cooldown if it was an actual new send, otherwise leave frontend cooldown alone if it's running
+        if (res.success) startCooldown(30); 
+        setStep(2);
+        setErrors((prev) => ({ ...prev, email: '' }));
       } else {
-        setErrors({ email: res.error });
+        if (isAlreadyExistsError(res.error)) {
+          setAlreadyRegistered(res.error);
+        } else {
+          setErrors({ email: res.error });
+        }
       }
     } else if (step === 2 && validateStep2()) {
       const res = await verifyOtp(form.email, form.otp);
@@ -131,6 +151,12 @@ export default function RegisterPage() {
         setErrors({ otp: res.error });
       }
     }
+  };
+
+  const isAlreadyExistsError = (msg) => {
+    if (!msg) return false;
+    const lower = msg.toLowerCase();
+    return lower.includes('already exists') || lower.includes('already registered');
   };
 
   const handleSubmit = async (e) => {
@@ -153,8 +179,10 @@ export default function RegisterPage() {
 
     if (result.success) {
       navigate(form.role === 'farmer' ? '/farmer/dashboard' : '/buyer/dashboard');
+    } else if (isAlreadyExistsError(result.error)) {
+      setAlreadyRegistered(result.error);
     } else {
-      setErrors({ name: result.error }); // Display generic error here or use an alert
+      setErrors({ name: result.error });
     }
   };
 
@@ -248,8 +276,12 @@ export default function RegisterPage() {
                     {errors.confirmPassword && <span className="form-error">{errors.confirmPassword}</span>}
                   </div>
 
-                  <button type="button" className="btn btn-primary btn-lg auth-submit-btn" onClick={handleNext}>
-                    Continue →
+                  <button type="button" className="btn btn-primary btn-lg auth-submit-btn" onClick={handleNext} disabled={loading}>
+                    {loading ? (
+                      <><span className="spinner spinner-sm" /> Sending...</>
+                    ) : (
+                      'Continue →'
+                    )}
                   </button>
                 </div>
               )}
@@ -296,8 +328,12 @@ export default function RegisterPage() {
 
                   <div className="form-row-between">
                     <button type="button" className="btn btn-ghost" onClick={() => setStep(1)}>← Back</button>
-                    <button type="button" className="btn btn-primary btn-lg" onClick={handleNext} style={{ flex: 1, marginLeft: 'var(--space-3)' }}>
-                      Verify OTP →
+                    <button type="button" className="btn btn-primary btn-lg" onClick={handleNext} disabled={loading} style={{ flex: 1, marginLeft: 'var(--space-3)' }}>
+                      {loading ? (
+                        <><span className="spinner spinner-sm" /> Verifying...</>
+                      ) : (
+                        'Verify OTP →'
+                      )}
                     </button>
                   </div>
                 </div>
@@ -408,6 +444,37 @@ export default function RegisterPage() {
           </div>
         </div>
       </div>
+
+      {/* Already Registered Popup */}
+      {alreadyRegistered && createPortal(
+        <div className="modal-overlay" onClick={() => setAlreadyRegistered(null)}>
+          <div className="modal-content animate-fade-in" onClick={e => e.stopPropagation()} style={{ maxWidth: '400px', textAlign: 'center', padding: '30px 20px' }}>
+            <div style={{ fontSize: '3.5rem', marginBottom: '15px' }}>👋</div>
+            <h3 style={{ color: 'var(--primary-dark)', marginBottom: '10px', fontSize: '24px' }}>Welcome Back!</h3>
+            <p style={{ color: 'var(--text-secondary)', marginBottom: '10px', fontSize: '16px', lineHeight: '1.5' }}>
+              You are already registered on KrushiBazaar.
+            </p>
+            <p style={{ color: 'var(--text-tertiary)', fontSize: '14px', marginBottom: '25px', padding: '10px', background: 'var(--bg-secondary)', borderRadius: 'var(--radius-sm)' }}>
+              {alreadyRegistered}
+            </p>
+            <button
+              className="btn btn-primary btn-lg"
+              style={{ width: '100%', marginBottom: '10px', padding: '12px', fontSize: '16px' }}
+              onClick={() => navigate('/login')}
+            >
+              Go to Login →
+            </button>
+            <button
+              className="btn btn-outline"
+              style={{ width: '100%', padding: '12px', fontSize: '16px' }}
+              onClick={() => setAlreadyRegistered(null)}
+            >
+              Try Different Email
+            </button>
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 }

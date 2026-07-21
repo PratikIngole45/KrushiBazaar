@@ -1,4 +1,5 @@
 import { Server } from 'socket.io';
+import jwt from 'jsonwebtoken';
 import Message from '../models/Message.js';
 import Chat from '../models/Chat.js';
 import { createNotification } from '../controllers/notificationController.js';
@@ -17,22 +18,72 @@ export const configureSocket = (httpServer) => {
     }
   });
 
-  io.on('connection', (socket) => {
-    // Socket connected
+  // ─── Socket Authentication Middleware ─────────────────────────
+  io.use(async (socket, next) => {
+    try {
+      const token = socket.handshake.auth?.token;
+      
+      if (!token) {
+        return next(new Error('Authentication required'));
+      }
 
-    socket.on('setup', (userData) => {
-      socket.join(userData._id);
+      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      const user = await User.findById(decoded.id).select('-password');
+
+      if (!user) {
+        return next(new Error('User not found'));
+      }
+
+      if (!user.isActive) {
+        return next(new Error('Account suspended'));
+      }
+
+      // Attach verified user to socket
+      socket.user = user;
+      next();
+    } catch (error) {
+      return next(new Error('Invalid or expired token'));
+    }
+  });
+
+  io.on('connection', (socket) => {
+    // Socket connected — user is authenticated via middleware
+
+    socket.on('setup', () => {
+      // Use verified user ID from JWT, not client-sent data
+      socket.join(socket.user._id.toString());
       socket.emit('connected');
     });
 
     socket.on('join chat', (room) => {
-      socket.join(room);
+      if (typeof room === 'string' && room.length <= 50) {
+        socket.join(room);
+      }
     });
 
     socket.on('new message', async (newMessageRecieved) => {
-      const chat = newMessageRecieved.chatId; // Assume client sends full chat object or just ID. For simplicity, we just need ID to broadcast, but we need participants.
+      const chat = newMessageRecieved.chatId;
       
-      if (!chat.participants) return;
+      if (!chat || !chat.participants) return;
+
+      // Validate message text
+      const text = newMessageRecieved.text;
+      if (!text || typeof text !== 'string' || text.trim().length === 0 || text.length > 2000) {
+        socket.emit('error', { message: 'Message text is required and must be under 2000 characters' });
+        return;
+      }
+
+      // Verify sender is the authenticated user
+      const authenticatedUserId = socket.user._id.toString();
+
+      // Verify sender is a participant of the chat
+      const isParticipant = chat.participants.some(
+        (p) => p.userId._id.toString() === authenticatedUserId || p.userId.toString() === authenticatedUserId
+      );
+      if (!isParticipant) {
+        socket.emit('error', { message: 'Not authorized to send messages in this chat' });
+        return;
+      }
 
       // Save message to DB
       try {
@@ -42,8 +93,8 @@ export const configureSocket = (httpServer) => {
 
         const savedMessage = await Message.create({
           chatId: chat._id,
-          senderId: newMessageRecieved.senderId,
-          text: newMessageRecieved.text,
+          senderId: authenticatedUserId, // Use verified user ID, not client-sent senderId
+          text: text.trim(),
           expiresAt: expiresAt
         });
 
@@ -64,16 +115,17 @@ export const configureSocket = (httpServer) => {
 
         // Broadcast to all participants except sender
         for (const user of chat.participants) {
-          if (user.userId._id == newMessageRecieved.senderId) continue;
+          const participantId = user.userId._id?.toString() || user.userId.toString();
+          if (participantId === authenticatedUserId) continue;
 
-          socket.in(user.userId._id).emit('message recieved', {
+          socket.in(participantId).emit('message recieved', {
             ...savedMessage._doc,
             chat: chat
           });
 
           // Create notification for the receiver
           try {
-            const receiverUser = await User.findById(user.userId._id);
+            const receiverUser = await User.findById(participantId);
             if (receiverUser) {
               const link = receiverUser.role === 'farmer' ? '/farmer/messages' : '/buyer/messages';
               await createNotification(
@@ -85,35 +137,41 @@ export const configureSocket = (httpServer) => {
               );
             }
           } catch (err) {
-            console.error('Failed to notify message', err);
+            console.error('Failed to notify message:', err.message);
           }
         }
       } catch (error) {
-        console.error('Error saving message:', error);
+        console.error('Error saving message:', error.message);
       }
     });
 
     socket.on('message delivered', async ({ messageId, senderId }) => {
       try {
+        // Validate inputs
+        if (!messageId || !senderId) return;
+
         await Message.findOneAndUpdate(
           { _id: messageId, status: 'sent' }, 
           { status: 'delivered' }
         );
         socket.in(senderId).emit('message status updated', { messageId, status: 'delivered' });
       } catch (error) {
-        console.error('Error updating delivered status:', error);
+        console.error('Error updating delivered status:', error.message);
       }
     });
 
     socket.on('messages seen', async ({ chatId, senderId }) => {
       try {
+        // Validate inputs
+        if (!chatId || !senderId) return;
+
         await Message.updateMany(
           { chatId, senderId: senderId, status: { $ne: 'seen' } },
           { status: 'seen', isRead: true }
         );
         socket.in(senderId).emit('messages status updated bulk', { chatId, status: 'seen' });
       } catch (error) {
-        console.error('Error updating seen status:', error);
+        console.error('Error updating seen status:', error.message);
       }
     });
 
@@ -123,3 +181,4 @@ export const configureSocket = (httpServer) => {
 
   return io;
 };
+
