@@ -454,9 +454,7 @@ export default function RegisterPage() {
             <p style={{ color: 'var(--text-secondary)', marginBottom: '10px', fontSize: '16px', lineHeight: '1.5' }}>
               You are already registered on KrushiBazaar.
             </p>
-            <p style={{ color: 'var(--text-tertiary)', fontSize: '14px', marginBottom: '25px', padding: '10px', background: 'var(--bg-secondary)', borderRadius: 'var(--radius-sm)' }}>
-              {alreadyRegistered}
-            </p>
+
             <button
               className="btn btn-primary btn-lg"
               style={{ width: '100%', marginBottom: '10px', padding: '12px', fontSize: '16px' }}
