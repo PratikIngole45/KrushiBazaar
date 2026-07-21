@@ -64,7 +64,7 @@ export default function LoginPage() {
         }, 2000);
       }
     } catch (err) {
-      setForgotError(err.message || err.response?.data?.message || 'Something went wrong');
+      setForgotError(err.response?.data?.message || err.message || 'Something went wrong');
     } finally {
       setForgotLoading(false);
     }

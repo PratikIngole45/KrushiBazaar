@@ -296,8 +296,7 @@ const verifyResetOtp = asyncHandler(async (req, res) => {
   const record = await OTP.findOne({ email, otp });
 
   if (record) {
-    // Delete OTP after successful verification to prevent reuse
-    await OTP.deleteOne({ _id: record._id });
+    // DO NOT delete OTP here. It needs to remain for the final resetPassword step.
     res.status(200).json({ message: 'OTP is valid', verified: true });
   } else {
     // Track failed attempts
