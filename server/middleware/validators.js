@@ -216,8 +216,8 @@ export const validateCreateListing = [
     .withMessage('Maximum 10 images allowed'),
   body('images.*')
     .optional()
-    .isURL({ protocols: ['https'], require_protocol: true })
-    .withMessage('Each image must be a valid HTTPS URL'),
+    .isString()
+    .withMessage('Each image must be a valid string'),
   handleValidationErrors,
 ];
 

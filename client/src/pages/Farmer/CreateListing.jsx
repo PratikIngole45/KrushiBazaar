@@ -322,7 +322,10 @@ export default function CreateListing() {
       setShowSuccessModal(true);
     } catch (err) {
       console.error(err);
-      setSubmitError('Failed to publish crop: ' + (err.response?.data?.message || err.message));
+      const errorMessage = err.response?.data?.errors?.[0]?.message 
+        || err.response?.data?.message 
+        || err.message;
+      setSubmitError('Failed to publish crop: ' + errorMessage);
     } finally {
       setLoading(false);
     }
