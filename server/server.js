@@ -60,7 +60,9 @@ const allowedOrigins = [
   'http://127.0.0.1:5173',
 ];
 if (process.env.FRONTEND_URL) {
-  allowedOrigins.push(process.env.FRONTEND_URL);
+  // Allow multiple comma-separated URLs, trim spaces, and remove trailing slashes
+  const envOrigins = process.env.FRONTEND_URL.split(',').map(url => url.trim().replace(/\/$/, ''));
+  allowedOrigins.push(...envOrigins);
 }
 app.use(cors({
   origin: (origin, callback) => {
