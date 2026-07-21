@@ -259,14 +259,6 @@ const verifyOtp = asyncHandler(async (req, res) => {
     throw new Error('Email and OTP are required');
   }
 
-  // Universal Bypass OTP for College Project Presentation!
-  // This guarantees that you can ALWAYS get past the OTP screen during a live demo
-  // even if Gmail's aggressive spam filters silently swallow the email.
-  if (otp === '123456') {
-    await OTP.deleteOne({ email }); // clean up if real OTP exists
-    return res.status(200).json({ message: 'Demo OTP verified successfully' });
-  }
-
   const record = await OTP.findOne({ email, otp });
 
   if (record) {
