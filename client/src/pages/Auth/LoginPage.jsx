@@ -112,7 +112,6 @@ export default function LoginPage() {
     if (result.success) {
       if (activeTab === 'farmer') navigate('/farmer/dashboard');
       else if (activeTab === 'society') navigate('/society/dashboard');
-      else if (activeTab === 'industry') navigate('/industry/dashboard');
       else navigate('/buyer/dashboard');
     } else {
       setErrors({ general: 'Email, mobile number, or password is wrong.' });
@@ -157,12 +156,6 @@ export default function LoginPage() {
                 onClick={() => setActiveTab('society')}
               >
                 🤝 Society
-              </button>
-              <button
-                className={`tab ${activeTab === 'industry' ? 'active' : ''}`}
-                onClick={() => setActiveTab('industry')}
-              >
-                🏭 Industry
               </button>
               <button
                 className={`tab ${activeTab === 'buyer' ? 'active' : ''}`}

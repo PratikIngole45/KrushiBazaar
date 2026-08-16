@@ -11,7 +11,7 @@ const BuyerProfileSchema = new mongoose.Schema({
   companyName: { type: String },
   buyerType: { 
     type: String, 
-    enum: ['Agent', 'Trader', 'Wholesaler', 'Retailer', 'Individual'], 
+    enum: ['Agent', 'Trader', 'Wholesaler', 'Retailer', 'Individual', 'Industry'], 
     required: true 
   },
   email: { type: String },

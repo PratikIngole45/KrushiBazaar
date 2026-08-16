@@ -34,7 +34,6 @@ const ChatPage = React.lazy(() => import('./pages/ChatPage'));
 
 const SocietyDashboard = React.lazy(() => import('./pages/Society/SocietyDashboard'));
 const SocietyCropDetail = React.lazy(() => import('./pages/Society/SocietyCropDetail'));
-const IndustryDashboard = React.lazy(() => import('./pages/Industry/IndustryDashboard'));
 
 const AdminDashboard = React.lazy(() => import('./pages/Admin/AdminDashboard'));
 const UserManagement = React.lazy(() => import('./pages/Admin/UserManagement'));
@@ -57,7 +56,6 @@ const getHomePath = (role) => {
     case 'farmer': return '/farmer/dashboard';
     case 'buyer': return '/buyer/dashboard';
     case 'society': return '/society/dashboard';
-    case 'industry': return '/industry/dashboard';
     default: return '/login';
   }
 };
@@ -169,19 +167,6 @@ function AppRoutes() {
           <Route index element={<Navigate to="dashboard" replace />} />
         </Route>
 
-        {/* Industry Routes */}
-        <Route path="/industry" element={
-          <ProtectedRoute requiredRole="industry">
-            <DashboardLayout />
-          </ProtectedRoute>
-        }>
-          <Route path="dashboard" element={<IndustryDashboard />} />
-          <Route path="messages" element={<ChatPage />} />
-          <Route path="profile" element={<UserProfile />} />
-          <Route path="settings" element={<UserSettings />} />
-          <Route path="support" element={<HelpSupport />} />
-          <Route index element={<Navigate to="dashboard" replace />} />
-        </Route>
 
         {/* 404 */}
         <Route path="*" element={

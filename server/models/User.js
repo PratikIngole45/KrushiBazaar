@@ -32,7 +32,7 @@ const UserSchema = new mongoose.Schema({
   },
   role: {
     type: String,
-    enum: ['farmer', 'buyer', 'admin', 'society', 'industry'],
+    enum: ['farmer', 'buyer', 'admin', 'society'],
     required: [true, 'Role is required']
   },
   isPhoneVerified: { type: Boolean, default: false },

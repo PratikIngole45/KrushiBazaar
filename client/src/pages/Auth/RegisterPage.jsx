@@ -249,9 +249,6 @@ export default function RegisterPage() {
                       <button type="button" className={`tab ${form.role === 'society' ? 'active' : ''}`} onClick={() => setForm({ ...form, role: 'society' })}>
                         🏢 Society
                       </button>
-                      <button type="button" className={`tab ${form.role === 'industry' ? 'active' : ''}`} onClick={() => setForm({ ...form, role: 'industry' })}>
-                        🏭 Industry
-                      </button>
                     </div>
                   </div>
 
@@ -391,6 +388,7 @@ export default function RegisterPage() {
                           <option value="Wholesaler">Wholesaler</option>
                           <option value="Retailer">Retailer</option>
                           <option value="Individual">Individual</option>
+                          <option value="Industry">Industry</option>
                         </select>
                       </div>
                     </>
@@ -398,23 +396,6 @@ export default function RegisterPage() {
 
 
 
-                  {form.role === 'industry' && (
-                    <>
-                      <div className="form-group">
-                        <label className="form-label">GST Number (Optional)</label>
-                        <input type="text" name="gstNumber" className="form-input" placeholder="e.g., 22AAAAA0000A1Z5" value={form.gstNumber} onChange={handleChange} />
-                      </div>
-                      <div className="form-group">
-                        <label className="form-label">Industry Type</label>
-                        <select name="industryType" className="form-select" value={form.industryType} onChange={handleChange}>
-                          <option value="Food Processing">Food Processing</option>
-                          <option value="Textile">Textile</option>
-                          <option value="Export">Export</option>
-                          <option value="Other">Other</option>
-                        </select>
-                      </div>
-                    </>
-                  )}
 
                   <div className="form-row">
                     <div className="form-group">
