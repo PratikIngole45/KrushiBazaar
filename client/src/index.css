@@ -832,3 +832,40 @@ h1, h2, h3, h4, h5, h6 {
   animation: slideUp 0.3s ease-out;
 }
 
+/* ========== GOOGLE TRANSLATE GLOBAL OVERRIDES ========== */
+body {
+  top: 0 !important;
+  position: static !important;
+}
+
+body > .skiptranslate, 
+.goog-te-banner-frame,
+iframe.goog-te-banner-frame,
+.VIpgJd-Zvi9od-aZ2wEe-wOHMyf {
+  display: none !important;
+  height: 0 !important;
+  visibility: hidden !important;
+}
+
+/* Completely remove the hover highlight effect on translated text */
+.goog-text-highlight,
+font:hover,
+font {
+  background-color: transparent !important;
+  box-shadow: none !important;
+  border: none !important;
+  outline: none !important;
+}
+
+/* Hide Google Translate Loading Spinner */
+.goog-te-spinner-pos,
+.goog-te-spinner-animation,
+.goog-te-spinner,
+[class^="VIpgJd-"],
+[class*=" VIpgJd-"] {
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+

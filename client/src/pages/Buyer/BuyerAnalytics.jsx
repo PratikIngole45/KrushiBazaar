@@ -48,7 +48,7 @@ export default function BuyerAnalytics() {
           </div>
           <div className="dash-stat-info">
             <span className="dash-stat-label">Successful Purchases</span>
-            <span className="dash-stat-value">{summary.acceptedOffers}</span>
+            <span className="dash-stat-value">{summary.completedOrders}</span>
           </div>
         </div>
         
@@ -67,9 +67,9 @@ export default function BuyerAnalytics() {
             🎯
           </div>
           <div className="dash-stat-info">
-            <span className="dash-stat-label">Offer Success Rate</span>
+            <span className="dash-stat-label">Active Orders</span>
             <span className="dash-stat-value" style={{ color: 'var(--green-600)' }}>
-              {summary.successRate}%
+              {summary.activeOrders}
             </span>
           </div>
         </div>

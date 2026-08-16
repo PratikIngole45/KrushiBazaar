@@ -6,11 +6,32 @@ import generateToken from '../utils/generateToken.js';
 import OTP from '../models/OTP.js';
 import { sendOTPEmail } from '../services/emailService.js';
 
+// Helper to generate unique Krushi ID
+const generateKrushiId = (role) => {
+  const prefixMap = {
+    farmer: 'FAR',
+    buyer: 'BUY',
+    society: 'SOC',
+    industry: 'IND',
+    admin: 'ADM'
+  };
+  const prefix = prefixMap[role] || 'USR';
+  
+  // Generate 7 random digits to make total length 10 (3 prefix + 7 digits)
+  const randomNumbers = Math.floor(1000000 + Math.random() * 9000000).toString();
+  return `${prefix}${randomNumbers}`;
+};
+
 // @desc    Register a new user
 // @route   POST /api/auth/register
 // @access  Public
 const registerUser = asyncHandler(async (req, res) => {
   const { mobileNumber, email, password, role, name, state, district, taluka, village, companyName, buyerType } = req.body;
+
+  if (role === 'admin') {
+    res.status(403);
+    throw new Error('Public registration of Admin accounts is forbidden.');
+  }
 
   const userExists = await User.findOne({ email });
 
@@ -31,8 +52,31 @@ const registerUser = asyncHandler(async (req, res) => {
     }
   }
 
+  // Generate a guaranteed unique Krushi ID
+  let krushiId = generateKrushiId(role);
+  let isUnique = false;
+  while (!isUnique) {
+    const existingId = await User.findOne({ krushiId });
+    if (existingId) {
+      krushiId = generateKrushiId(role);
+    } else {
+      isUnique = true;
+    }
+  }
+
   // Create base user
   const user = await User.create({
+    name,
+    krushiId,
+    registrationDetails: {
+      societyRegNo: req.body.societyRegNo,
+      gstNumber: req.body.gstNumber,
+      industryType: req.body.industryType
+    },
+    state,
+    district,
+    taluka,
+    village,
     mobileNumber,
     email,
     password,
@@ -68,10 +112,16 @@ const registerUser = asyncHandler(async (req, res) => {
 
     res.status(201).json({
       _id: user._id,
+      krushiId: user.krushiId,
       mobileNumber: user.mobileNumber,
       email: user.email,
       role: user.role,
       name: name,
+      state: user.state,
+      district: user.district,
+      taluka: user.taluka,
+      village: user.village,
+      preferences: user.preferences,
       profileId: profile ? profile._id : null,
       token: generateToken(user._id),
       message: 'User registered successfully'
@@ -122,14 +172,23 @@ const loginUser = asyncHandler(async (req, res) => {
       profileData = await BuyerProfile.findOne({ userId: validUser._id });
       name = profileData?.fullName;
     } else if (validUser.role === 'admin') {
-      name = 'Admin';
+      name = validUser.name || 'Admin';
+    } else if (validUser.role === 'society' || validUser.role === 'industry') {
+      name = validUser.name || 'User';
     }
 
     res.json({
       _id: validUser._id,
+      krushiId: validUser.krushiId,
       mobileNumber: validUser.mobileNumber,
+      email: validUser.email,
       role: validUser.role,
       name: name,
+      state: validUser.state || profileData?.address?.state || '',
+      district: validUser.district || profileData?.address?.district || '',
+      taluka: validUser.taluka || profileData?.address?.taluka || '',
+      village: validUser.village || profileData?.address?.village || '',
+      preferences: validUser.preferences,
       profileId: profileData ? profileData._id : null,
       token: generateToken(validUser._id),
     });
@@ -381,4 +440,88 @@ const resetPassword = asyncHandler(async (req, res) => {
   res.status(200).json({ message: 'Password reset successfully' });
 });
 
-export { registerUser, loginUser, sendOtp, resendOtp, verifyOtp, forgotPassword, verifyResetOtp, resetPassword };
+// @desc    Update user profile
+// @route   PUT /api/auth/profile
+// @access  Private
+const updateProfile = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.user._id);
+
+  if (user) {
+    user.name = req.body.name || user.name;
+    user.mobileNumber = req.body.mobileNumber || user.mobileNumber;
+    user.state = req.body.state || user.state;
+    user.district = req.body.district || user.district;
+    user.taluka = req.body.taluka || user.taluka;
+    user.village = req.body.village || user.village;
+    
+    // Explicitly ignore email, role, krushiId changes
+    
+    const updatedUser = await user.save();
+
+    res.json({
+      _id: updatedUser._id,
+      name: updatedUser.name,
+      email: updatedUser.email,
+      mobileNumber: updatedUser.mobileNumber,
+      role: updatedUser.role,
+      krushiId: updatedUser.krushiId,
+      state: updatedUser.state,
+      district: updatedUser.district,
+      taluka: updatedUser.taluka,
+      village: updatedUser.village,
+      preferences: updatedUser.preferences,
+      token: req.headers.authorization.split(' ')[1]
+    });
+  } else {
+    res.status(404);
+    throw new Error('User not found');
+  }
+});
+// @desc    Update user preferences
+// @route   PUT /api/auth/preferences
+// @access  Private
+const updatePreferences = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.user._id);
+
+  if (user) {
+    if (req.body.pushNotifications !== undefined) user.preferences.pushNotifications = req.body.pushNotifications;
+    if (req.body.emailUpdates !== undefined) user.preferences.emailUpdates = req.body.emailUpdates;
+    
+    await user.save();
+    res.json({ preferences: user.preferences });
+  } else {
+    res.status(404);
+    throw new Error('User not found');
+  }
+});
+
+// @desc    Update password
+// @route   PUT /api/auth/update-password
+// @access  Private
+const updatePassword = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.user._id).select('+password');
+
+  if (user) {
+    const { currentPassword, newPassword } = req.body;
+    
+    if (!(await user.matchPassword(currentPassword))) {
+      res.status(401);
+      throw new Error('Incorrect current password');
+    }
+    
+    if (newPassword.length < 6) {
+      res.status(400);
+      throw new Error('New password must be at least 6 characters');
+    }
+    
+    user.password = newPassword;
+    await user.save();
+    
+    res.json({ message: 'Password updated successfully' });
+  } else {
+    res.status(404);
+    throw new Error('User not found');
+  }
+});
+
+export { registerUser, loginUser, sendOtp, resendOtp, verifyOtp, forgotPassword, verifyResetOtp, resetPassword, updateProfile, updatePreferences, updatePassword };

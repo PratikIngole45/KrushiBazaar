@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 import io from 'socket.io-client';
 import { useAuth } from '../context/AuthContext';
+import { useLocation, useNavigate } from 'react-router-dom';
 import Navbar from '../components/common/Navbar';
 import ChatWindow from '../components/chat/ChatWindow';
 import './Chat.css';
@@ -9,9 +10,14 @@ import './Chat.css';
 const ENDPOINT = (import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000'); // Make this dynamic via process.env in production
 
 export default function ChatPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const { user, socket } = useAuth();
   const [chats, setChats] = useState([]);
   const [selectedChat, setSelectedChat] = useState(null);
+  const [chatFilter, setChatFilter] = useState('all');
+  
+  const isDirectChat = location.state?.directChat === true;
 
   useEffect(() => {
     // Fetch initial chats
@@ -22,12 +28,22 @@ export default function ChatPage() {
           headers: { Authorization: `Bearer ${token}` }
         });
         setChats(data);
+
+        // Auto-select chat if chatId is in URL
+        const queryParams = new URLSearchParams(location.search);
+        const chatIdParam = queryParams.get('chatId');
+        if (chatIdParam) {
+          const chatToSelect = data.find(c => c._id === chatIdParam);
+          if (chatToSelect) {
+            setSelectedChat(chatToSelect);
+          }
+        }
       } catch (error) {
         console.error('Failed to load chats:', error);
       }
     };
     fetchChats();
-  }, [user]);
+  }, [user, location.search]);
 
   // Handle global incoming messages updating the chat list dynamically
   useEffect(() => {
@@ -72,19 +88,45 @@ export default function ChatPage() {
     };
   }, [socket]);
 
+  const enhancedChats = chats.map(chat => {
+    const otherParticipant = chat.participants.find(p => p.userId._id !== user._id);
+    return {
+      ...chat,
+      otherParticipantRole: otherParticipant ? otherParticipant.role : null
+    };
+  });
+
+  const filteredChats = enhancedChats.filter(chat => {
+    if (chatFilter === 'all') return true;
+    if (chatFilter === 'farmer' && chat.otherParticipantRole === 'farmer') return true;
+    if (chatFilter === 'buyer' && ['buyer', 'industry'].includes(chat.otherParticipantRole)) return true;
+    if (chatFilter === 'society' && chat.otherParticipantRole === 'society') return true;
+    return false;
+  });
+
   return (
     <div className="chat-container">
       <div className="chat-layout">
         {/* Chat List Sidebar */}
-        <div className={`chat-list-section ${selectedChat ? 'hidden-on-mobile' : ''}`}>
-          <div className="chat-list-header">
-            <h2>Messages</h2>
-          </div>
+        {!isDirectChat && (
+          <div className={`chat-list-section ${selectedChat ? 'hidden-on-mobile' : ''}`}>
+            <div className="chat-list-header">
+              <h2>Messages</h2>
+            </div>
+          
+          {user?.role === 'society' && (
+            <div className="chat-filters" style={{ display: 'flex', gap: '8px', padding: '0 20px 10px', overflowX: 'auto', borderBottom: '1px solid #eee' }}>
+              <button className={`btn ${chatFilter === 'all' ? 'btn-primary' : 'btn-outline'} btn-sm`} onClick={() => setChatFilter('all')}>All</button>
+              <button className={`btn ${chatFilter === 'farmer' ? 'btn-primary' : 'btn-outline'} btn-sm`} onClick={() => setChatFilter('farmer')}>Farmers</button>
+              <button className={`btn ${chatFilter === 'buyer' ? 'btn-primary' : 'btn-outline'} btn-sm`} onClick={() => setChatFilter('buyer')}>Buyers/Industry</button>
+            </div>
+          )}
+
           <div className="chat-list">
-            {chats.length === 0 ? (
-              <p className="empty-chats" style={{ padding: '20px', textAlign: 'center', color: '#666' }}>No active conversations yet.</p>
+            {filteredChats.length === 0 ? (
+              <p className="empty-chats" style={{ padding: '20px', textAlign: 'center', color: '#666' }}>No active conversations found.</p>
             ) : (
-              chats.map((chat) => (
+              filteredChats.map((chat) => (
                 <div
                   key={chat._id}
                   className={`chat-list-item ${selectedChat?._id === chat._id ? 'active' : ''}`}
@@ -98,7 +140,18 @@ export default function ChatPage() {
                     )}
                   </div>
                   <div className="chat-list-info">
-                    <h4>{chat.otherParticipant?.companyName || chat.otherParticipant?.fullName || 'Unknown User'}</h4>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                      <h4 style={{ margin: 0 }}>{chat.otherParticipant?.companyName || chat.otherParticipant?.fullName || 'Unknown User'}</h4>
+                      {chat.otherParticipantRole && (
+                        <span style={{ 
+                          fontSize: '0.65rem', padding: '2px 6px', borderRadius: '10px', textTransform: 'capitalize',
+                          backgroundColor: chat.otherParticipantRole === 'farmer' ? '#e8f5e9' : chat.otherParticipantRole === 'buyer' ? '#e3f2fd' : '#fff3e0',
+                          color: chat.otherParticipantRole === 'farmer' ? '#2e7d32' : chat.otherParticipantRole === 'buyer' ? '#1565c0' : '#e65100'
+                        }}>
+                          {chat.otherParticipantRole}
+                        </span>
+                      )}
+                    </div>
                     {chat.listingId && <span className="chat-listing-context">Crop: {chat.listingId.cropName}</span>}
                     <p className="last-message">
                       {chat.lastMessage?.text || <em>No messages yet</em>}
@@ -109,9 +162,20 @@ export default function ChatPage() {
             )}
           </div>
         </div>
+        )}
 
-        {/* Active Chat Window */}
-        <div className={`chat-window-section ${!selectedChat ? 'hidden-on-mobile' : ''}`}>
+        {/* Chat Window */}
+        <div className={`chat-window-section ${!selectedChat && !isDirectChat ? 'hidden-on-mobile' : ''}`}>
+          {isDirectChat && (
+            <div style={{ padding: '10px', background: '#f5f7fa', borderBottom: '1px solid #eee' }}>
+              <button 
+                className="btn btn-outline btn-sm" 
+                onClick={() => navigate('.', { replace: true, state: { directChat: false } })}
+              >
+                ← Back to all messages
+              </button>
+            </div>
+          )}
           {selectedChat ? (
             <ChatWindow 
               chat={selectedChat} 

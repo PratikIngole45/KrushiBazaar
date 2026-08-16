@@ -26,6 +26,9 @@ export default function RegisterPage() {
     village: '',
     companyName: '',
     buyerType: 'Trader',
+    societyRegNo: '',
+    gstNumber: '',
+    industryType: 'Food Processing',
     otherState: '',
     otherDistrict: '',
     otherTaluka: '',
@@ -175,10 +178,17 @@ export default function RegisterPage() {
       village: form.village,
       companyName: form.companyName,
       buyerType: form.buyerType,
+      societyRegNo: form.societyRegNo,
+      gstNumber: form.gstNumber,
+      industryType: form.industryType
     });
 
     if (result.success) {
-      navigate(form.role === 'farmer' ? '/farmer/dashboard' : '/buyer/dashboard');
+      if (form.role === 'farmer') navigate('/farmer/dashboard');
+      else if (form.role === 'buyer') navigate('/buyer/dashboard');
+      else if (form.role === 'society') navigate('/society/dashboard');
+      else if (form.role === 'industry') navigate('/industry/dashboard');
+      else navigate('/login');
     } else if (isAlreadyExistsError(result.error)) {
       setAlreadyRegistered(result.error);
     } else {
@@ -229,51 +239,61 @@ export default function RegisterPage() {
                 <div className="animate-fade-in">
                   <div className="form-group">
                     <label className="form-label">I am a</label>
-                    <div className="tabs">
+                    <div className="tabs" style={{ marginBottom: 'var(--space-4)' }}>
                       <button type="button" className={`tab ${form.role === 'farmer' ? 'active' : ''}`} onClick={() => setForm({ ...form, role: 'farmer' })}>
                         🌾 Farmer
                       </button>
                       <button type="button" className={`tab ${form.role === 'buyer' ? 'active' : ''}`} onClick={() => setForm({ ...form, role: 'buyer' })}>
                         🛒 Buyer
                       </button>
-                    </div>
-                  </div>
-
-                  <div className="form-group">
-                    <label className="form-label">Mobile Number</label>
-                    <div className="input-with-prefix">
-                      <span className="input-prefix">+91</span>
-                      <input type="tel" name="mobile" className={`form-input ${errors.mobile ? 'input-error' : ''}`} placeholder="Enter 10-digit mobile" value={form.mobile} onChange={handleChange} maxLength={10} />
-                    </div>
-                    {errors.mobile && <span className="form-error">{errors.mobile}</span>}
-                  </div>
-
-                  <div className="form-group">
-                    <label className="form-label">Email Address</label>
-                    <input type="email" name="email" className={`form-input ${errors.email ? 'input-error' : ''}`} placeholder="Enter your email" value={form.email} onChange={handleChange} />
-                    {errors.email && <span className="form-error">{errors.email}</span>}
-                  </div>
-
-                  <div className="form-group">
-                    <label className="form-label">Password</label>
-                    <div style={{ position: 'relative' }}>
-                      <input type={showPassword ? 'text' : 'password'} name="password" className={`form-input ${errors.password ? 'input-error' : ''}`} placeholder="Min 6 characters" value={form.password} onChange={handleChange} style={{ paddingRight: '40px' }} />
-                      <button type="button" onClick={() => setShowPassword(!showPassword)} style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', fontSize: '1.2rem', color: '#6b7280', padding: 0 }}>
-                        {showPassword ? '👁️' : '🙈'}
+                      <button type="button" className={`tab ${form.role === 'society' ? 'active' : ''}`} onClick={() => setForm({ ...form, role: 'society' })}>
+                        🏢 Society
+                      </button>
+                      <button type="button" className={`tab ${form.role === 'industry' ? 'active' : ''}`} onClick={() => setForm({ ...form, role: 'industry' })}>
+                        🏭 Industry
                       </button>
                     </div>
-                    {errors.password && <span className="form-error">{errors.password}</span>}
                   </div>
 
-                  <div className="form-group">
-                    <label className="form-label">Confirm Password</label>
-                    <div style={{ position: 'relative' }}>
-                      <input type={showConfirmPassword ? 'text' : 'password'} name="confirmPassword" className={`form-input ${errors.confirmPassword ? 'input-error' : ''}`} placeholder="Re-enter password" value={form.confirmPassword} onChange={handleChange} style={{ paddingRight: '40px' }} />
-                      <button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)} style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', fontSize: '1.2rem', color: '#6b7280', padding: 0 }}>
-                        {showConfirmPassword ? '👁️' : '🙈'}
-                      </button>
+                  <div className="form-row-2col">
+                    <div className="form-group">
+                      <label className="form-label">Mobile Number</label>
+                      <div className="input-with-prefix">
+                        <span className="input-prefix">+91</span>
+                        <input type="tel" name="mobile" className={`form-input ${errors.mobile ? 'input-error' : ''}`} placeholder="Enter 10-digit mobile" value={form.mobile} onChange={handleChange} maxLength={10} />
+                      </div>
+                      {errors.mobile && <span className="form-error">{errors.mobile}</span>}
                     </div>
-                    {errors.confirmPassword && <span className="form-error">{errors.confirmPassword}</span>}
+
+                    <div className="form-group">
+                      <label className="form-label">Email Address</label>
+                      <input type="email" name="email" className={`form-input ${errors.email ? 'input-error' : ''}`} placeholder="Enter your email" value={form.email} onChange={handleChange} />
+                      {errors.email && <span className="form-error">{errors.email}</span>}
+                    </div>
+                  </div>
+
+                  <div className="form-row-2col">
+                    <div className="form-group">
+                      <label className="form-label">Password</label>
+                      <div style={{ position: 'relative' }}>
+                        <input type={showPassword ? 'text' : 'password'} name="password" className={`form-input ${errors.password ? 'input-error' : ''}`} placeholder="Min 6 characters" value={form.password} onChange={handleChange} style={{ paddingRight: '40px' }} />
+                        <button type="button" onClick={() => setShowPassword(!showPassword)} style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', fontSize: '1.2rem', color: '#6b7280', padding: 0 }}>
+                          {showPassword ? '👁️' : '🙈'}
+                        </button>
+                      </div>
+                      {errors.password && <span className="form-error">{errors.password}</span>}
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">Confirm Password</label>
+                      <div style={{ position: 'relative' }}>
+                        <input type={showConfirmPassword ? 'text' : 'password'} name="confirmPassword" className={`form-input ${errors.confirmPassword ? 'input-error' : ''}`} placeholder="Re-enter password" value={form.confirmPassword} onChange={handleChange} style={{ paddingRight: '40px' }} />
+                        <button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)} style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', fontSize: '1.2rem', color: '#6b7280', padding: 0 }}>
+                          {showConfirmPassword ? '👁️' : '🙈'}
+                        </button>
+                      </div>
+                      {errors.confirmPassword && <span className="form-error">{errors.confirmPassword}</span>}
+                    </div>
                   </div>
 
                   <button type="button" className="btn btn-primary btn-lg auth-submit-btn" onClick={handleNext} disabled={loading}>
@@ -343,8 +363,17 @@ export default function RegisterPage() {
               {step === 3 && (
                 <div className="animate-fade-in">
                   <div className="form-group">
-                    <label className="form-label">Full Name</label>
-                    <input type="text" name="name" className={`form-input ${errors.name ? 'input-error' : ''}`} placeholder="Enter your full name" value={form.name} onChange={handleChange} />
+                    <label className="form-label">
+                      {form.role === 'society' ? 'Society Name' : form.role === 'industry' ? 'Company Name' : 'Full Name'}
+                    </label>
+                    <input 
+                      type="text" 
+                      name="name" 
+                      className={`form-input ${errors.name ? 'input-error' : ''}`} 
+                      placeholder={`Enter your ${form.role === 'society' ? 'society name' : form.role === 'industry' ? 'company name' : 'full name'}`} 
+                      value={form.name} 
+                      onChange={handleChange} 
+                    />
                     {errors.name && <span className="form-error">{errors.name}</span>}
                   </div>
 
@@ -362,6 +391,26 @@ export default function RegisterPage() {
                           <option value="Wholesaler">Wholesaler</option>
                           <option value="Retailer">Retailer</option>
                           <option value="Individual">Individual</option>
+                        </select>
+                      </div>
+                    </>
+                  )}
+
+
+
+                  {form.role === 'industry' && (
+                    <>
+                      <div className="form-group">
+                        <label className="form-label">GST Number (Optional)</label>
+                        <input type="text" name="gstNumber" className="form-input" placeholder="e.g., 22AAAAA0000A1Z5" value={form.gstNumber} onChange={handleChange} />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Industry Type</label>
+                        <select name="industryType" className="form-select" value={form.industryType} onChange={handleChange}>
+                          <option value="Food Processing">Food Processing</option>
+                          <option value="Textile">Textile</option>
+                          <option value="Export">Export</option>
+                          <option value="Other">Other</option>
                         </select>
                       </div>
                     </>

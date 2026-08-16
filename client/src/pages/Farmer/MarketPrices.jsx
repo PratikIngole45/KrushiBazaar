@@ -2,17 +2,27 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { getStates, getDistricts, getTalukas, getMarkets } from '../../data/indianLocations';
 import { cropCategories } from '../../data/mockData';
+import { useAuth } from '../../context/AuthContext';
 import './MarketPrices.css';
 
 export default function MarketPrices() {
+  const { user } = useAuth();
+
   const [filters, setFilters] = useState({
-    state: '',
+    state: user?.state || '',
     district: '',
     taluka: '',
     market: '',
     category: '',
     search: '',
   });
+
+  // Autofill if user loads slightly after mount
+  useEffect(() => {
+    if (user?.state && !filters.state) {
+      setFilters(prev => ({ ...prev, state: user.state }));
+    }
+  }, [user]);
 
   const [marketPrices, setMarketPrices] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -148,7 +158,6 @@ export default function MarketPrices() {
             <thead>
               <tr>
                 <th>Crop</th>
-                <th>Variety</th>
                 <th>Market</th>
                 <th>Location</th>
                 <th style={{ textAlign: 'right' }}>Min (₹/Q)</th>
@@ -167,7 +176,6 @@ export default function MarketPrices() {
                       <strong>{price.cropName}</strong>
                     </span>
                   </td>
-                  <td className="text-secondary">{price.variety}</td>
                   <td><span className="market-name-cell">{price.marketName}</span></td>
                   <td className="text-secondary">{price.district}, {price.state}</td>
                   <td style={{ textAlign: 'right' }} className="price-cell">₹{price.minPrice.toLocaleString('en-IN')}</td>
@@ -193,10 +201,14 @@ export default function MarketPrices() {
         </div>
       ) : (
         <div className="empty-state card">
-          <div className="empty-icon">🔍</div>
-          <h3>No prices found</h3>
-          <p>Try adjusting your filters or search term</p>
-          <button className="btn btn-outline btn-sm" onClick={resetFilters}>Clear Filters</button>
+          <div className="empty-icon">🏢</div>
+          <h3>{marketPrices.length === 0 ? "No Government Data Available" : "Market Not Reporting Today"}</h3>
+          <p>
+            {marketPrices.length === 0 
+              ? "The Agmarknet API hasn't received any commodity price updates for this region today. APMC markets typically upload their data in the late afternoon." 
+              : "The specific market or category you selected hasn't reported any prices to the government portal today."}
+          </p>
+          <button className="btn btn-outline btn-sm mt-3" onClick={resetFilters}>Reset All Filters</button>
         </div>
       )}
 
@@ -213,7 +225,7 @@ export default function MarketPrices() {
                 {price.priceChange >= 0 ? '+' : ''}{price.priceChangePercent}%
               </span>
             </div>
-            <div className="pcm-variety">{price.variety} • {price.marketName}</div>
+            <div className="pcm-variety">{price.marketName}</div>
             <div className="pcm-prices">
               <div className="pcm-price-item">
                 <span className="pcm-price-label">Min</span>

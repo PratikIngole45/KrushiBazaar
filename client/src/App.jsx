@@ -25,24 +25,49 @@ const BuyerDashboard = React.lazy(() => import('./pages/Buyer/BuyerDashboard'));
 const Marketplace = React.lazy(() => import('./pages/Buyer/Marketplace'));
 const CropDetail = React.lazy(() => import('./pages/Buyer/CropDetail'));
 const BuyerAnalytics = React.lazy(() => import('./pages/Buyer/BuyerAnalytics'));
-const MyOffers = React.lazy(() => import('./pages/Buyer/MyOffers'));
+const MyOrders = React.lazy(() => import('./pages/Buyer/MyOrders'));
 const SavedListings = React.lazy(() => import('./pages/Buyer/SavedListings'));
 
 const Transactions = React.lazy(() => import('./pages/Transactions'));
 const ComingSoon = React.lazy(() => import('./pages/ComingSoon'));
 const ChatPage = React.lazy(() => import('./pages/ChatPage'));
 
+const SocietyDashboard = React.lazy(() => import('./pages/Society/SocietyDashboard'));
+const SocietyCropDetail = React.lazy(() => import('./pages/Society/SocietyCropDetail'));
+const IndustryDashboard = React.lazy(() => import('./pages/Industry/IndustryDashboard'));
+
 const AdminDashboard = React.lazy(() => import('./pages/Admin/AdminDashboard'));
 const UserManagement = React.lazy(() => import('./pages/Admin/UserManagement'));
 const AdminAppeals = React.lazy(() => import('./pages/Admin/AdminAppeals'));
+const SupportTickets = React.lazy(() => import('./pages/Admin/SupportTickets'));
+const AdminListings = React.lazy(() => import('./pages/Admin/AdminListings'));
+const AdminAnnouncements = React.lazy(() => import('./pages/Admin/AdminAnnouncements'));
+const AdminDisputes = React.lazy(() => import('./pages/Admin/AdminDisputes'));
+const AdminSchemes = React.lazy(() => import('./pages/Admin/AdminSchemes'));
+const AdminSupport = React.lazy(() => import('./pages/Admin/AdminSupport'));
+
+const UserProfile = React.lazy(() => import('./pages/Shared/UserProfile'));
+const UserSettings = React.lazy(() => import('./pages/Shared/UserSettings'));
+const HelpSupport = React.lazy(() => import('./pages/Shared/HelpSupport'));
+
+// Helper to determine home path based on role
+const getHomePath = (role) => {
+  switch(role) {
+    case 'admin': return '/admin/dashboard';
+    case 'farmer': return '/farmer/dashboard';
+    case 'buyer': return '/buyer/dashboard';
+    case 'society': return '/society/dashboard';
+    case 'industry': return '/industry/dashboard';
+    default: return '/login';
+  }
+};
 
 // Protected Route wrapper
 function ProtectedRoute({ children, requiredRole }) {
   const { isAuthenticated, user } = useAuth();
   if (!isAuthenticated) return <Navigate to="/login" replace />;
   if (requiredRole && user?.role !== requiredRole) {
-    const redirectPath = user?.role === 'admin' ? '/admin/dashboard' : (user?.role === 'farmer' ? '/farmer/dashboard' : '/buyer/dashboard');
-    return <Navigate to={redirectPath} replace />;
+    return <Navigate to={getHomePath(user?.role)} replace />;
   }
   return children;
 }
@@ -51,8 +76,7 @@ function ProtectedRoute({ children, requiredRole }) {
 function GuestRoute({ children }) {
   const { isAuthenticated, user } = useAuth();
   if (isAuthenticated) {
-    const redirectPath = user?.role === 'admin' ? '/admin/dashboard' : (user?.role === 'farmer' ? '/farmer/dashboard' : '/buyer/dashboard');
-    return <Navigate to={redirectPath} replace />;
+    return <Navigate to={getHomePath(user?.role)} replace />;
   }
   return children;
 }
@@ -82,6 +106,9 @@ function AppRoutes() {
           <Route path="transactions" element={<Transactions />} />
           <Route path="schemes" element={<GovernmentSchemes />} />
           <Route path="analytics" element={<FarmerAnalytics />} />
+          <Route path="profile" element={<UserProfile />} />
+          <Route path="settings" element={<UserSettings />} />
+          <Route path="support" element={<HelpSupport />} />
           <Route index element={<Navigate to="dashboard" replace />} />
         </Route>
 
@@ -94,11 +121,15 @@ function AppRoutes() {
           <Route path="dashboard" element={<BuyerDashboard />} />
           <Route path="marketplace" element={<Marketplace />} />
           <Route path="crop/:id" element={<CropDetail />} />
-          <Route path="my-offers" element={<MyOffers />} />
+          <Route path="orders" element={<MyOrders />} />
+          <Route path="my-offers" element={<Navigate to="../orders" replace />} />
           <Route path="saved" element={<SavedListings />} />
           <Route path="messages" element={<ChatPage />} />
           <Route path="transactions" element={<Transactions />} />
           <Route path="analytics" element={<BuyerAnalytics />} />
+          <Route path="profile" element={<UserProfile />} />
+          <Route path="settings" element={<UserSettings />} />
+          <Route path="support" element={<HelpSupport />} />
           <Route index element={<Navigate to="dashboard" replace />} />
         </Route>
 
@@ -111,6 +142,44 @@ function AppRoutes() {
           <Route path="dashboard" element={<AdminDashboard />} />
           <Route path="users" element={<UserManagement />} />
           <Route path="appeals" element={<AdminAppeals />} />
+          <Route path="tickets" element={<SupportTickets />} />
+          <Route path="listings" element={<AdminListings />} />
+          <Route path="announcements" element={<AdminAnnouncements />} />
+          <Route path="disputes" element={<AdminDisputes />} />
+          <Route path="schemes" element={<AdminSchemes />} />
+          <Route path="profile" element={<UserProfile />} />
+          <Route path="settings" element={<UserSettings />} />
+          <Route path="support" element={<HelpSupport />} />
+          <Route index element={<Navigate to="dashboard" replace />} />
+        </Route>
+
+        {/* Society Routes */}
+        <Route path="/society" element={
+          <ProtectedRoute requiredRole="society">
+            <DashboardLayout />
+          </ProtectedRoute>
+        }>
+          <Route path="dashboard" element={<Navigate to="/society/dashboard/overview" replace />} />
+          <Route path="dashboard/:stage" element={<SocietyDashboard />} />
+          <Route path="crop/:id" element={<SocietyCropDetail />} />
+          <Route path="messages" element={<ChatPage />} />
+          <Route path="profile" element={<UserProfile />} />
+          <Route path="settings" element={<UserSettings />} />
+          <Route path="support" element={<HelpSupport />} />
+          <Route index element={<Navigate to="dashboard" replace />} />
+        </Route>
+
+        {/* Industry Routes */}
+        <Route path="/industry" element={
+          <ProtectedRoute requiredRole="industry">
+            <DashboardLayout />
+          </ProtectedRoute>
+        }>
+          <Route path="dashboard" element={<IndustryDashboard />} />
+          <Route path="messages" element={<ChatPage />} />
+          <Route path="profile" element={<UserProfile />} />
+          <Route path="settings" element={<UserSettings />} />
+          <Route path="support" element={<HelpSupport />} />
           <Route index element={<Navigate to="dashboard" replace />} />
         </Route>
 

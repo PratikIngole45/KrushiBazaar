@@ -2,9 +2,20 @@ import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 
 const UserSchema = new mongoose.Schema({
-  mobileNumber: { 
-    type: String, 
-    required: [true, 'Please add a mobile number'], 
+  name: { type: String },
+  krushiId: { type: String, unique: true },
+  registrationDetails: {
+    societyRegNo: String,
+    gstNumber: String,
+    industryType: String
+  },
+  state: { type: String },
+  district: { type: String },
+  taluka: { type: String },
+  village: { type: String },
+  mobileNumber: {
+    type: String,
+    required: [true, 'Please add a mobile number'],
     match: [/^[6-9]\d{9}$/, 'Please enter a valid 10-digit Indian mobile number']
   },
   email: {
@@ -13,16 +24,16 @@ const UserSchema = new mongoose.Schema({
     unique: true,
     match: [/^\S+@\S+\.\S+$/, 'Please enter a valid email address']
   },
-  password: { 
-    type: String, 
+  password: {
+    type: String,
     required: [true, 'Please add a password'],
     minlength: 6,
     select: false // Do not return password by default
   },
-  role: { 
-    type: String, 
-    enum: ['farmer', 'buyer', 'admin'], 
-    required: [true, 'Role is required'] 
+  role: {
+    type: String,
+    enum: ['farmer', 'buyer', 'admin', 'society', 'industry'],
+    required: [true, 'Role is required']
   },
   isPhoneVerified: { type: Boolean, default: false },
   isActive: { type: Boolean, default: true },
@@ -31,10 +42,14 @@ const UserSchema = new mongoose.Schema({
   refreshToken: { type: String },
   lastLogin: { type: Date },
   fcmToken: { type: String },
+  preferences: {
+    pushNotifications: { type: Boolean, default: true },
+    emailUpdates: { type: Boolean, default: true }
+  }
 }, { timestamps: true });
 
 // Encrypt password before saving
-UserSchema.pre('save', async function() {
+UserSchema.pre('save', async function () {
   if (!this.isModified('password')) {
     return;
   }
@@ -43,7 +58,7 @@ UserSchema.pre('save', async function() {
 });
 
 // Method to check password match
-UserSchema.methods.matchPassword = async function(enteredPassword) {
+UserSchema.methods.matchPassword = async function (enteredPassword) {
   return await bcrypt.compare(enteredPassword, this.password);
 };
 

@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { cropCategories } from '../../data/mockData';
-import MakeOfferModal from '../../components/buyer/MakeOfferModal';
+import PlaceOrderModal from '../../components/buyer/PlaceOrderModal';
 import CropDetailMap from '../../components/buyer/CropDetailMap';
 import ReviewList from '../../components/shared/ReviewList';
 import './CropDetail.css';
@@ -11,8 +11,13 @@ export default function CropDetail() {
   const { id } = useParams();
   const [listing, setListing] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [showOfferModal, setShowOfferModal] = useState(false);
-  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [error, setError] = useState(null);
+  const [showOrderModal, setShowOrderModal] = useState(false);
+  const [orderSuccess, setOrderSuccess] = useState(false);
+  const [showPremiumModal, setShowPremiumModal] = useState(false);
+  // Default to false to show the blur effect for non-premium users
+  const [isPremium, setIsPremium] = useState(false);
+  
   const [showLightbox, setShowLightbox] = useState(false);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [isSaved, setIsSaved] = useState(false);
@@ -62,16 +67,16 @@ export default function CropDetail() {
     }
   };
 
-  const handleStartChat = async () => {
+  const handleStartChat = async (targetUserId) => {
     try {
       const token = JSON.parse(localStorage.getItem('krushibazaar_user'))?.token;
       const { data } = await axios.post(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/chat`, {
-        otherUserId: listing.userId,
+        otherUserId: targetUserId,
         listingId: listing._id
       }, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      navigate(`/buyer/messages?chatId=${data._id}`);
+      navigate(`/buyer/messages?chatId=${data._id}`, { state: { directChat: true } });
     } catch (error) {
       console.error('Failed to start chat', error);
       alert('Failed to start chat');
@@ -176,40 +181,95 @@ export default function CropDetail() {
               <button
                 className="btn btn-accent btn-lg"
                 style={{ width: '100%' }}
-                onClick={() => setShowOfferModal(true)}
+                onClick={() => setShowOrderModal(true)}
               >
-                💰 Make an Offer
+                🛒 Place Order with Society
               </button>
-              <button
-                className="btn btn-primary btn-lg"
-                style={{ width: '100%' }}
-                onClick={handleStartChat}
-              >
-                💬 Chat with Farmer
-              </button>
-              <div className="secondary-actions">
+              {listing.societyId && (
+                <button
+                  className="btn btn-primary btn-lg"
+                  style={{ width: '100%', marginBottom: '10px' }}
+                  onClick={() => handleStartChat(listing.societyId._id || listing.societyId)}
+                >
+                  💬 Chat with Society
+                </button>
+              )}
+              <div className="secondary-actions" style={{ display: 'flex', gap: '10px', marginTop: '15px' }}>
                 <button
                   className={`btn btn-sm ${isSaved ? 'btn-primary' : 'btn-outline'}`}
                   onClick={handleToggleSave}
                 >
                   {isSaved ? '♥ Saved' : '♡ Save'}
                 </button>
-                <a href={`tel:+91${listing.contactNumber}`} className="btn btn-outline btn-sm">📞 Call</a>
-                {listing.whatsappNumber && (
-                  <a href={`https://wa.me/91${listing.whatsappNumber}`} target="_blank" rel="noreferrer" className="btn btn-outline btn-sm" style={{ color: '#25d366', borderColor: '#25d366' }}>💬 WhatsApp</a>
-                )}
               </div>
             </div>
 
-            {showOfferModal && (
-              <MakeOfferModal
+            {showOrderModal && (
+              <PlaceOrderModal
                 listing={listing}
-                onClose={() => setShowOfferModal(false)}
+                onClose={() => setShowOrderModal(false)}
                 onSuccess={() => {
-                  setShowOfferModal(false);
-                  alert('Offer submitted successfully!');
+                  setShowOrderModal(false);
+                  setOrderSuccess(true);
+                  setTimeout(() => {
+                    setOrderSuccess(false);
+                    navigate('/buyer/orders');
+                  }, 2500);
                 }}
               />
+            )}
+
+            {/* Beautiful Success Modal */}
+            {orderSuccess && (
+              <div style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', background: 'rgba(0,0,0,0.4)', backdropFilter: 'blur(4px)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 2000 }}>
+                <div style={{ background: '#fff', padding: '3rem', borderRadius: '24px', width: '400px', maxWidth: '90%', textAlign: 'center', animation: 'slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1)', boxShadow: '0 20px 40px rgba(0,0,0,0.1)' }}>
+                  <div style={{ width: '80px', height: '80px', background: '#e0f2fe', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px auto' }}>
+                    <span style={{ fontSize: '3rem' }}>🎉</span>
+                  </div>
+                  <h2 style={{ color: '#0f172a', marginBottom: '10px', fontSize: '1.75rem' }}>Order Placed!</h2>
+                  <p style={{ color: '#64748b', marginBottom: '25px', lineHeight: '1.5' }}>Your request has been securely sent to the Society. You will be redirected to track your order.</p>
+                  
+                  <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px', color: '#3b82f6', fontWeight: '500' }}>
+                    <div className="spinner" style={{ width: '16px', height: '16px', border: '2px solid rgba(59, 130, 246, 0.3)', borderTopColor: '#3b82f6', borderRadius: '50%', animation: 'spin 1s linear infinite' }}></div>
+                    Redirecting...
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Premium Subscription Modal */}
+            {showPremiumModal && (
+              <div style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', background: 'rgba(0,0,0,0.6)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1000 }}>
+                <div style={{ background: '#fff', padding: '2.5rem', borderRadius: '16px', width: '450px', maxWidth: '90%', textAlign: 'center', animation: 'slideUp 0.3s ease-out' }}>
+                  <h2 style={{ color: '#FFD700', fontSize: '3rem', margin: '0 0 10px 0' }}>👑</h2>
+                  <h2 style={{ color: '#1B5E20', marginBottom: '10px' }}>KrushiBazaar Pro</h2>
+                  <p style={{ color: '#555', marginBottom: '20px' }}>Upgrade to Premium to view direct contact numbers and bypass Society fees!</p>
+                  
+                  <div style={{ background: '#F9FAFB', padding: '1.5rem', borderRadius: '12px', border: '1px solid #E5E7EB', marginBottom: '20px' }}>
+                    <h3 style={{ margin: '0 0 10px 0', color: '#111827' }}>₹999 <span style={{ fontSize: '1rem', color: '#6B7280' }}>/ month</span></h3>
+                    <ul style={{ listStyle: 'none', padding: 0, margin: 0, textAlign: 'left', color: '#4B5563', fontSize: '0.95rem', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      <li>✅ Direct Farmer Contact Numbers</li>
+                      <li>✅ Priority Society Procurement</li>
+                      <li>✅ Zero Logistics Surcharge</li>
+                    </ul>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '10px' }}>
+                    <button 
+                      onClick={() => { setIsPremium(true); setShowPremiumModal(false); alert('Successfully Upgraded to Premium! You can now view contact details.'); }} 
+                      style={{ flex: 1, padding: '12px', background: '#FFD700', color: '#000', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold', fontSize: '1rem' }}
+                    >
+                      Subscribe Now
+                    </button>
+                    <button 
+                      onClick={() => setShowPremiumModal(false)} 
+                      style={{ flex: 1, padding: '12px', background: '#E5E7EB', color: '#374151', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}
+                    >
+                      Maybe Later
+                    </button>
+                  </div>
+                </div>
+              </div>
             )}
           </div>
 
@@ -261,33 +321,6 @@ export default function CropDetail() {
           </div>
         </div>
       </div>
-
-      {showOfferModal && (
-        <MakeOfferModal
-          listing={listing}
-          onClose={() => setShowOfferModal(false)}
-          onSuccess={() => {
-            setShowOfferModal(false);
-            setShowSuccessModal(true);
-          }}
-        />
-      )}
-
-      {/* Success Modal */}
-      {showSuccessModal && (
-        <div className="modal-overlay" onClick={() => setShowSuccessModal(false)}>
-          <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: '400px', textAlign: 'center', padding: '40px 24px', backgroundColor: 'white', borderRadius: '16px', boxShadow: '0 20px 40px rgba(0,0,0,0.2)' }}>
-            <div style={{ fontSize: '48px', marginBottom: '16px' }}>🎉</div>
-            <h2 style={{ marginBottom: '12px', color: '#166534' }}>Offer Placed!</h2>
-            <p style={{ color: '#4b5563', marginBottom: '24px', lineHeight: '1.5' }}>
-              Your offer has been successfully sent to the farmer. You will be notified once they review it.
-            </p>
-            <button className="btn btn-primary" onClick={() => { setShowSuccessModal(false); navigate('/buyer/my-offers'); }} style={{ width: '100%', padding: '12px' }}>
-              View My Offers
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* Image Lightbox */}
       {showLightbox && listing.images && listing.images.length > 0 && (

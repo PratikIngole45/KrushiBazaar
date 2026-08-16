@@ -15,6 +15,7 @@ import chatRoutes from './routes/chatRoutes.js';
 import offerRoutes from './routes/offerRoutes.js';
 import reviewRoutes from './routes/reviewRoutes.js';
 import schemeRoutes from './routes/schemeRoutes.js';
+import supportRoutes from './routes/supportRoutes.js';
 import analyticsRoutes from './routes/analyticsRoutes.js';
 import insightRoutes from './routes/insightRoutes.js';
 import cropAlertRoutes from './routes/cropAlertRoutes.js';
@@ -22,6 +23,9 @@ import notificationRoutes from './routes/notificationRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
 import appealRoutes from './routes/appealRoutes.js';
 import savedListingRoutes from './routes/savedListingRoutes.js';
+import orderRoutes from './routes/orderRoutes.js';
+import aiRoutes from './routes/aiRoutes.js';
+import announcementRoutes from './routes/announcementRoutes.js';
 import { initCronJobs } from './cron.js';
 
 dotenv.config();
@@ -48,6 +52,7 @@ connectDB();
 const app = express();
 const httpServer = createServer(app);
 const io = configureSocket(httpServer);
+app.set('io', io);
 
 // ─── Security Middleware ──────────────────────────────────────
 
@@ -102,6 +107,7 @@ app.use('/api/chat', chatRoutes);
 app.use('/api/offers', offerRoutes);
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/schemes', schemeRoutes);
+app.use('/api/support', supportRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/insights', insightRoutes);
 app.use('/api/crop-alerts', cropAlertRoutes);
@@ -109,6 +115,9 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/appeals', appealRoutes);
 app.use('/api/saved-listings', savedListingRoutes);
+app.use('/api/orders', orderRoutes);
+app.use('/api/ai', aiRoutes);
+app.use('/api/announcements', announcementRoutes);
 
 // Error Handling Middleware
 app.use(notFound);

@@ -1,11 +1,11 @@
 import mongoose from 'mongoose';
 
 const FarmerProfileSchema = new mongoose.Schema({
-  userId: { 
-    type: mongoose.Schema.Types.ObjectId, 
-    ref: 'User', 
-    required: true, 
-    unique: true 
+  userId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    required: true,
+    unique: true
   },
   fullName: { type: String, required: true },
   email: { type: String },
@@ -27,6 +27,7 @@ const FarmerProfileSchema = new mongoose.Schema({
     unit: { type: String, enum: ['Acre', 'Hectare', 'Guntha'] }
   },
   mainCrops: [String],
+  marketWatchlist: [{ type: String }],
   aadhaarNumber: { type: String },
   aadhaarVerified: { type: Boolean, default: false },
   bankDetails: {

@@ -25,10 +25,38 @@ export const getChats = asyncHandler(async (req, res) => {
 
       let profileData = null;
       if (otherParticipant) {
-        if (otherParticipant.role === 'farmer') {
-          profileData = await FarmerProfile.findOne({ userId: otherParticipant.userId._id }).select('fullName profileImage');
-        } else if (otherParticipant.role === 'buyer') {
-          profileData = await BuyerProfile.findOne({ userId: otherParticipant.userId._id }).select('fullName companyName profileImage');
+        const otherRole = otherParticipant.role || otherParticipant.userId?.role;
+        const otherUserId = otherParticipant.userId._id || otherParticipant.userId;
+
+        if (otherRole === 'farmer') {
+          profileData = await FarmerProfile.findOne({ userId: otherUserId }).select('fullName profileImage');
+        } else if (otherRole === 'buyer') {
+          profileData = await BuyerProfile.findOne({ userId: otherUserId }).select('fullName companyName profileImage');
+        }
+
+        // For society/industry/admin, or if no profile was found via role-specific lookup
+        if (!profileData && ['society', 'industry', 'admin'].includes(otherRole)) {
+          const otherUser = await User.findById(otherUserId).select('name registrationDetails krushiId');
+          if (otherUser) {
+            const displayName = otherUser.name || otherUser.registrationDetails?.entityName || otherUser.krushiId || 'Unknown';
+            profileData = {
+              fullName: displayName,
+              companyName: displayName,
+              profileImage: null
+            };
+          }
+        }
+
+        // Final fallback — if profileData is STILL null, try loading the User directly
+        if (!profileData) {
+          const otherUser = await User.findById(otherUserId).select('name krushiId role');
+          if (otherUser) {
+            profileData = {
+              fullName: otherUser.name || otherUser.krushiId || 'User',
+              companyName: otherUser.name || null,
+              profileImage: null
+            };
+          }
         }
       }
 

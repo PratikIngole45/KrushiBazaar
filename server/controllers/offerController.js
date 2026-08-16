@@ -4,6 +4,7 @@ import CropListing from '../models/CropListing.js';
 import Transaction from '../models/Transaction.js';
 import BuyerProfile from '../models/BuyerProfile.js';
 import FarmerProfile from '../models/FarmerProfile.js';
+import Order from '../models/Order.js';
 import { createNotification } from './notificationController.js';
 
 // @desc    Create a new offer
@@ -24,9 +25,9 @@ export const createOffer = asyncHandler(async (req, res) => {
     throw new Error('Listing not found');
   }
 
-  if (listing.status !== 'active') {
+  if (listing.status !== 'published') {
     res.status(400);
-    throw new Error('This listing is no longer active');
+    throw new Error('This listing is no longer active on the marketplace');
   }
 
   // Check if buyer already has a pending offer for this listing
@@ -54,14 +55,17 @@ export const createOffer = asyncHandler(async (req, res) => {
   listing.offerCount += 1;
   await listing.save();
 
-  // Notify the farmer
-  await createNotification(
-    listing.farmerId,
-    'offer',
-    'New Offer Received',
-    `You received a new offer of ₹${offeredPrice} for your ${listing.cropName} listing.`,
-    '/farmer/offers'
-  );
+  // Notify the farmer (need userId, not profileId)
+  const farmerProfileForNotif = await FarmerProfile.findById(listing.farmerId);
+  if (farmerProfileForNotif) {
+    await createNotification(
+      farmerProfileForNotif.userId,
+      'offer',
+      'New Offer Received',
+      `You received a new offer of ₹${offeredPrice} for your ${listing.cropName} listing.`,
+      '/farmer/offers'
+    );
+  }
 
   res.status(201).json(offer);
 });
@@ -78,7 +82,7 @@ export const getFarmerOffers = asyncHandler(async (req, res) => {
   }
 
   const offers = await Offer.find({ farmerId: farmerProfile._id })
-    .populate('listingId', 'cropName quantity unit images status')
+    .populate('listingId', 'cropName cropCategory quantity unit images status')
     .populate('buyerId', 'fullName companyName profileImage buyerType')
     .sort({ createdAt: -1 });
 
@@ -97,7 +101,7 @@ export const getBuyerOffers = asyncHandler(async (req, res) => {
   }
 
   const offers = await Offer.find({ buyerId: buyerProfile._id })
-    .populate('listingId', 'cropName quantity unit images status')
+    .populate('listingId', 'cropName cropCategory quantity unit images status')
     .populate('farmerId', 'fullName profileImage address')
     .sort({ createdAt: -1 });
 
@@ -163,16 +167,19 @@ export const respondToOffer = asyncHandler(async (req, res) => {
     });
   }
 
-  // Notify the buyer
+  // Notify the buyer (need userId, not profileId)
   const listingForNotification = await CropListing.findById(offer.listingId).select('cropName');
+  const buyerProfileForNotif = await BuyerProfile.findById(offer.buyerId);
   const statusCapitalized = status.charAt(0).toUpperCase() + status.slice(1);
-  await createNotification(
-    offer.buyerId,
-    'offer',
-    `Offer ${statusCapitalized}`,
-    `Your offer for ${listingForNotification?.cropName || 'a crop'} was ${status} by the farmer.`,
-    '/buyer/my-offers'
-  );
+  if (buyerProfileForNotif) {
+    await createNotification(
+      buyerProfileForNotif.userId,
+      'offer',
+      `Offer ${statusCapitalized}`,
+      `Your offer for ${listingForNotification?.cropName || 'a crop'} was ${status} by the farmer.`,
+      '/buyer/my-offers'
+    );
+  }
 
   res.json(offer);
 });
@@ -181,25 +188,43 @@ export const respondToOffer = asyncHandler(async (req, res) => {
 // @route   GET /api/offers/transactions
 // @access  Private
 export const getTransactions = asyncHandler(async (req, res) => {
-  let query = {};
-  
+  let mappedTransactions = [];
+
   if (req.user.role === 'farmer') {
-    const profile = await FarmerProfile.findOne({ userId: req.user._id });
-    if (!profile) return res.json([]);
-    query.farmerId = profile._id;
-  } else if (req.user.role === 'buyer') {
-    const profile = await BuyerProfile.findOne({ userId: req.user._id });
-    if (!profile) return res.json([]);
-    query.buyerId = profile._id;
+    // For farmers, a transaction is a listing they sold to the society
+    const listings = await CropListing.find({
+      userId: req.user._id,
+      status: 'sold'
+    }).populate('societyId', 'companyName fullName');
+
+    mappedTransactions = listings.map(listing => ({
+      _id: listing._id,
+      listingId: { cropName: listing.cropName, unit: listing.unit },
+      buyerId: { fullName: listing.societyId?.companyName || listing.societyId?.fullName || 'Society' },
+      finalPrice: listing.expectedPrice,
+      quantity: listing.quantity,
+      totalAmount: listing.expectedPrice * listing.quantity,
+      dealDate: listing.soldDate || listing.updatedAt 
+    }));
+  } else if (req.user.role === 'buyer' || req.user.role === 'industry') {
+    // For buyers, a transaction is an order they completed
+    const orders = await Order.find({
+      buyerId: req.user._id,
+      status: { $in: ['delivered', 'buyer_paid_society', 'completed'] }
+    }).populate('listingId', 'cropName unit').populate('societyId', 'companyName fullName');
+
+    mappedTransactions = orders.map(order => ({
+      _id: order._id,
+      listingId: { cropName: order.listingId?.cropName || 'Unknown Crop', unit: order.listingId?.unit || 'Quintal' },
+      farmerId: { fullName: order.societyId?.companyName || order.societyId?.fullName || 'Society' },
+      finalPrice: order.pricePerUnit,
+      quantity: order.quantity,
+      totalAmount: order.totalAmount,
+      dealDate: order.paymentDetails?.buyerToSocietyDate || order.updatedAt
+    }));
   } else {
     return res.status(403).json({ message: 'Not authorized' });
   }
 
-  const transactions = await Transaction.find(query)
-    .populate('listingId', 'cropName unit')
-    .populate('buyerId', 'fullName companyName')
-    .populate('farmerId', 'fullName address')
-    .sort({ dealDate: -1 });
-
-  res.json(transactions);
+  res.json(mappedTransactions);
 });

@@ -1,0 +1,194 @@
+/* ========== SOCIETY MARKET INTEL ========== */
+.market-prices-container {
+  padding: var(--space-4) 0;
+}
+
+.market-header {
+  margin-bottom: var(--space-6);
+  background: white;
+  padding: var(--space-6);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--gray-200);
+}
+
+.market-header h2 {
+  font-size: 1.5rem;
+  color: var(--text-primary);
+  margin-bottom: var(--space-2);
+}
+
+.market-header p {
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+  margin-bottom: var(--space-5);
+}
+
+/* Category Filters */
+.market-filters {
+  display: flex;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.filter-btn {
+  padding: var(--space-2) var(--space-5);
+  border-radius: var(--radius-full);
+  border: 1px solid var(--gray-200);
+  background: var(--bg-primary);
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.filter-btn:hover {
+  background: var(--gray-200);
+  color: var(--text-primary);
+}
+
+.filter-btn.active {
+  background: var(--primary-600, var(--green-600));
+  border-color: var(--primary-600, var(--green-600));
+  color: white;
+  box-shadow: var(--shadow-sm);
+}
+
+/* Grid & Cards */
+.prices-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+  gap: var(--space-5);
+}
+
+.price-card {
+  background: white;
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--gray-200);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.price-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.price-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--space-4);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--gray-100);
+}
+
+.price-card-header h3 {
+  font-size: 1.25rem;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.trend-badge {
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  font-size: 0.75rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.trend-badge.up {
+  background: var(--green-50);
+  color: var(--green-700);
+}
+
+.trend-badge.down {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.trend-badge.stable {
+  background: var(--gray-100);
+  color: var(--gray-700);
+}
+
+.price-details {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+}
+
+.price-box {
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+}
+
+.price-box.raw {
+  background: rgba(239, 68, 68, 0.05);
+  border: 1px solid rgba(239, 68, 68, 0.1);
+}
+
+.price-box.processed {
+  background: rgba(34, 197, 94, 0.05);
+  border: 1px solid rgba(34, 197, 94, 0.1);
+}
+
+.price-label {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  margin-bottom: var(--space-1);
+}
+
+.price-value {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.price-unit {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+/* Margin and Demand Details */
+.margin-details {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px dashed var(--gray-200);
+}
+
+.margin-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.margin-label {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.margin-value {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.margin-value.positive {
+  color: var(--green-600);
+}
+
+.demand-value {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: right;
+}

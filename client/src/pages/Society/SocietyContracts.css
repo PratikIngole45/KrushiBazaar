@@ -1,0 +1,192 @@
+/* ========== SOCIETY CONTRACTS & QUOTAS ========== */
+.contracts-container {
+  padding: var(--space-4) 0;
+}
+
+.contracts-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--space-6);
+  background: white;
+  padding: var(--space-6);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--gray-200);
+}
+
+.contracts-header-left h2 {
+  font-size: 1.5rem;
+  color: var(--text-primary);
+  margin-bottom: var(--space-2);
+}
+
+.contracts-header-left p {
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+}
+
+.btn-new-contract {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  background: var(--primary-600, var(--green-600));
+  border: none;
+  border-radius: var(--radius-md);
+  color: white;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.btn-new-contract:hover {
+  background: var(--primary-700, var(--green-700));
+}
+
+.contracts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  gap: var(--space-5);
+}
+
+.contract-card {
+  background: white;
+  border-radius: var(--radius-lg);
+  padding: var(--space-6);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--gray-200);
+  transition: transform var(--transition-fast);
+}
+
+.contract-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.contract-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: var(--space-4);
+}
+
+.contract-industry {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.industry-logo {
+  width: 48px;
+  height: 48px;
+  background: var(--gray-100);
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+}
+
+.industry-info h3 {
+  font-size: 1.2rem;
+  color: var(--text-primary);
+  margin: 0 0 2px 0;
+}
+
+.contract-id {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.contract-status {
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.contract-status.active {
+  background: var(--green-50);
+  color: var(--green-700);
+}
+
+.contract-status.delayed {
+  background: #fef9c3;
+  color: #a16207;
+}
+
+/* Quota Progress Circle */
+.quota-section {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  background: var(--gray-50);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  margin-bottom: var(--space-4);
+}
+
+.quota-stats {
+  flex: 1;
+}
+
+.quota-label {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: var(--space-2);
+}
+
+.quota-amounts {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.quota-amounts span {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.contract-details {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.c-detail {
+  display: flex;
+  flex-direction: column;
+}
+
+.c-detail span:first-child {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  margin-bottom: 2px;
+}
+
+.c-detail span:last-child {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.btn-fulfill {
+  width: 100%;
+  padding: var(--space-3);
+  background: white;
+  border: 1px solid var(--primary-600, var(--green-600));
+  color: var(--primary-600, var(--green-600));
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.btn-fulfill:hover {
+  background: var(--primary-50, var(--green-50));
+}

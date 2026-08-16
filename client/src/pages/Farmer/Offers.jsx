@@ -19,11 +19,29 @@ export default function Offers() {
 
   const fetchOffers = async () => {
     try {
-      const { data } = await axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/offers/farmer`, {
+      const { data } = await axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/listings/my/listings`, {
         headers: { Authorization: `Bearer ${user.token}` }
       });
-      // Filter out rejected offers from farmer's history
-      setOffers(data.filter(offer => offer.status !== 'rejected'));
+      // Filter for society offers
+      const societyOffers = data.filter(listing => 
+        ['price_offered', 'farmer_accepted_price', 'farmer_rejected_price'].includes(listing.status)
+      ).map(listing => ({
+        _id: listing._id,
+        status: listing.status === 'price_offered' ? 'pending' : (listing.status === 'farmer_accepted_price' ? 'accepted' : 'rejected'),
+        offeredPrice: listing.expectedPrice,
+        quantity: listing.quantity,
+        message: listing.priceBreakdown?.justificationText || 'Society has completed grading and offered this final price.',
+        listingId: { 
+          cropName: listing.cropName, 
+          unit: listing.unit, 
+          cropCategory: listing.cropCategory 
+        },
+        buyerId: { 
+          fullName: listing.societyId?.companyName || 'Society',
+          companyName: listing.societyId?.fullName || ''
+        }
+      }));
+      setOffers(societyOffers);
     } catch (err) {
       setError('Failed to load offers');
     } finally {
@@ -34,7 +52,9 @@ export default function Offers() {
   const respondToOffer = async (offerId, status) => {
     try {
       setActionLoading(true);
-      await axios.put(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/offers/${offerId}/respond`, { status }, {
+      // In the new pipeline, accepting/rejecting is a farmer-action on the listing
+      const action = status === 'accepted' ? 'accept' : 'reject';
+      await axios.put(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/listings/${offerId}/respond-offer`, { action }, {
         headers: { Authorization: `Bearer ${user.token}` }
       });
       

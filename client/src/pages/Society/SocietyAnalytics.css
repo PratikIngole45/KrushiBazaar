@@ -1,0 +1,100 @@
+.analytics-container {
+  padding: var(--space-4) 0;
+}
+
+.analytics-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--space-6);
+}
+
+.analytics-header h2 {
+  font-size: 1.5rem;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.analytics-controls .time-select {
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  font-size: 0.95rem;
+  color: var(--text-primary);
+  background: white;
+  cursor: pointer;
+  outline: none;
+  transition: border-color var(--transition-fast);
+}
+
+.analytics-controls .time-select:hover {
+  border-color: var(--primary-500);
+}
+
+/* Stats Cards Container */
+.stats-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-4);
+  margin-bottom: var(--space-8);
+}
+
+.dash-stat-card {
+  background: white;
+  padding: var(--space-6);
+  border-radius: var(--radius-lg);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  transition: transform var(--transition-spring), box-shadow var(--transition-fast);
+}
+
+.dash-stat-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+}
+
+.dash-stat-icon {
+  width: 54px;
+  height: 54px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  background: var(--gray-50);
+}
+
+.icon-gradient-green { background: linear-gradient(135deg, #dcfce7, #bbf7d0); }
+.icon-gradient-red { background: linear-gradient(135deg, #fee2e2, #fecaca); }
+.icon-gradient-blue { background: linear-gradient(135deg, #dbeafe, #bfdbfe); }
+.icon-gradient-gold { background: linear-gradient(135deg, #fef9c3, #fef08a); }
+
+.dash-stat-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.dash-stat-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.dash-stat-label {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+/* Custom Chart Styling */
+.chart-bar-group {
+  transition: opacity var(--transition-fast);
+}
+.chart-bar-group:hover {
+  opacity: 0.8;
+}

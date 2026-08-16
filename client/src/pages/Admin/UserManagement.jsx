@@ -57,6 +57,8 @@ export default function UserManagement() {
             <option value="">All Users</option>
             <option value="farmer">Farmers</option>
             <option value="buyer">Buyers</option>
+            <option value="society">Societies</option>
+            <option value="industry">Industries</option>
           </select>
         </div>
 
@@ -80,7 +82,7 @@ export default function UserManagement() {
                   <tr key={u._id}>
                     <td style={{ fontWeight: 600 }}>{u.name || 'Unnamed User'}</td>
                     <td>
-                      <span className={`badge ${u.role === 'farmer' ? 'badge-premium-green' : 'badge-premium-blue'}`}>
+                      <span className={`badge ${u.role === 'farmer' ? 'badge-premium-green' : u.role === 'buyer' ? 'badge-premium-blue' : u.role === 'society' ? 'badge-premium-purple' : 'badge-premium-orange'}`}>
                         {u.role.toUpperCase()}
                       </span>
                     </td>

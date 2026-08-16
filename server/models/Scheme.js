@@ -10,7 +10,7 @@ const SchemeSchema = new mongoose.Schema({
   },
   eligibility: { type: String, required: true },
   benefits: { type: String, required: true },
-  applicationLink: { type: String },
+  applicationLink: { type: String, required: true },
   isActive: { type: Boolean, default: true }
 }, { timestamps: true });
 

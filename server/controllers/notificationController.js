@@ -5,7 +5,12 @@ import Notification from '../models/Notification.js';
 // @route   GET /api/notifications
 // @access  Private
 export const getNotifications = asyncHandler(async (req, res) => {
-  const notifications = await Notification.find({ userId: req.user._id })
+  const twelveHoursAgo = new Date(Date.now() - 12 * 60 * 60 * 1000);
+
+  const notifications = await Notification.find({ 
+    userId: req.user._id,
+    createdAt: { $gte: twelveHoursAgo }
+  })
     .sort('-createdAt')
     .limit(20); // Get latest 20 notifications
     

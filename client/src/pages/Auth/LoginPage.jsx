@@ -110,7 +110,10 @@ export default function LoginPage() {
 
     const result = await login(form.loginId, form.password);
     if (result.success) {
-      navigate(activeTab === 'farmer' ? '/farmer/dashboard' : '/buyer/dashboard');
+      if (activeTab === 'farmer') navigate('/farmer/dashboard');
+      else if (activeTab === 'society') navigate('/society/dashboard');
+      else if (activeTab === 'industry') navigate('/industry/dashboard');
+      else navigate('/buyer/dashboard');
     } else {
       setErrors({ general: 'Email, mobile number, or password is wrong.' });
     }
@@ -128,17 +131,17 @@ export default function LoginPage() {
         <div className="auth-left">
           <div className="auth-left-content">
             <h1>Welcome Back to<br /><span className="auth-brand">KrushiBazaar</span></h1>
-            <p>Login to access real-time market prices, manage your crop listings, and connect with verified buyers and farmers.</p>
+            <p>Login to access real-time market prices, manage bulk contracts, and connect with verified stakeholders across the agricultural ecosystem.</p>
             <div className="auth-features-list">
-              <div className="auth-feature-item">📊 Live APMC Market Prices</div>
-              <div className="auth-feature-item">🌾 Manage Your Crop Listings</div>
-              <div className="auth-feature-item">💬 Direct Chat with Buyers</div>
+              <div className="auth-feature-item">🌾 Discover & List Fresh Crops</div>
+              <div className="auth-feature-item">🤝 Connect with Farmers & Buyers</div>
+              <div className="auth-feature-item">🏭 Negotiate Bulk Contracts</div>
               <div className="auth-feature-item">💰 Secure Token Payments</div>
             </div>
           </div>
         </div>
-        <div className="auth-right">
-          <div className="auth-form-card">
+        <div className="auth-right animate-fade-in">
+          <div className="auth-form-card login-card">
             <h2 className="auth-form-title">Login to Your Account</h2>
             <p className="auth-form-subtitle">Choose your role and enter your credentials</p>
 
@@ -148,6 +151,18 @@ export default function LoginPage() {
                 onClick={() => setActiveTab('farmer')}
               >
                 🌾 Farmer
+              </button>
+              <button
+                className={`tab ${activeTab === 'society' ? 'active' : ''}`}
+                onClick={() => setActiveTab('society')}
+              >
+                🤝 Society
+              </button>
+              <button
+                className={`tab ${activeTab === 'industry' ? 'active' : ''}`}
+                onClick={() => setActiveTab('industry')}
+              >
+                🏭 Industry
               </button>
               <button
                 className={`tab ${activeTab === 'buyer' ? 'active' : ''}`}
@@ -214,7 +229,7 @@ export default function LoginPage() {
                 {loading ? (
                   <><span className="spinner spinner-sm" /> Logging in...</>
                 ) : (
-                  `Login as ${activeTab === 'farmer' ? 'Farmer' : 'Buyer'}`
+                  `Login as ${activeTab.charAt(0).toUpperCase() + activeTab.slice(1)}`
                 )}
               </button>
             </form>

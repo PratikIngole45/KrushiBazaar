@@ -1,8 +1,11 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import axios from 'axios';
+import Navbar from '../common/Navbar';
+import AnnouncementsBanner from './AnnouncementsBanner';
 import './DashboardLayout.css';
 import { useState, useEffect, useRef } from 'react';
+import LanguageSwitcher from '../common/LanguageSwitcher';
 
 const farmerMenuItems = [
   { path: '/farmer/dashboard', icon: '🏠', label: 'Dashboard' },
@@ -19,7 +22,7 @@ const farmerMenuItems = [
 const buyerMenuItems = [
   { path: '/buyer/dashboard', icon: '🏠', label: 'Dashboard' },
   { path: '/buyer/marketplace', icon: '🛒', label: 'Marketplace' },
-  { path: '/buyer/my-offers', icon: '💰', label: 'My Offers' },
+  { path: '/buyer/orders', icon: '📦', label: 'My Orders' },
   { path: '/buyer/saved', icon: '♡', label: 'Saved Listings' },
   { path: '/buyer/messages', icon: '💬', label: 'Messages' },
   { path: '/buyer/transactions', icon: '💳', label: 'Transactions' },
@@ -29,26 +32,81 @@ const buyerMenuItems = [
 const adminMenuItems = [
   { path: '/admin/dashboard', icon: '🛡️', label: 'System Health' },
   { path: '/admin/users', icon: '👥', label: 'User Management' },
-  { path: '/admin/appeals', icon: '📩', label: 'Appeals' },
+  { path: '/admin/announcements', icon: '📢', label: 'Broadcasts' },
+  { path: '/admin/listings', icon: '🌾', label: 'Moderation Desk' },
+  { path: '/admin/schemes', icon: '🏛️', label: 'Govt Schemes' },
+  { path: '/admin/disputes', icon: '⚖️', label: 'Dispute Resolution' },
+  { path: '/admin/appeals', icon: '📥', label: 'Appeals' },
+  { path: '/admin/tickets', icon: '🎫', label: 'Support Tickets' },
+];
+
+const societyMenuItems = [
+  { path: '/society/dashboard/overview', icon: '📈', label: 'Overview Dashboard' },
+  { path: '/society/dashboard/analytics', icon: '📊', label: 'Society Analytics' },
+  { path: '/society/dashboard/market_intel', icon: '📉', label: 'Market Intelligence' },
+  { path: '/society/messages', icon: '💬', label: 'Messages' },
+  {
+    type: 'group',
+    label: 'Partner Management',
+    items: [
+      { path: '/society/dashboard/crm', icon: '🧑‍🌾', label: 'Farmer CRM' },
+      { path: '/society/dashboard/contracts', icon: '🤝', label: 'Contract Farming' },
+    ]
+  },
+  {
+    type: 'group',
+    label: 'Advanced Operations',
+    items: [
+      { path: '/society/dashboard/inventory-tracker', icon: '⏳', label: 'Shelf-Life Tracker' },
+      { path: '/society/dashboard/qc-lab', icon: '🧪', label: 'Smart QC Lab' },
+    ]
+  },
+  {
+    type: 'group',
+    label: 'Pipeline & Process',
+    items: [
+      { path: '/society/dashboard/hub', icon: '📥', label: 'Procurement Hub' },
+      { path: '/society/dashboard/reception', icon: '🚚', label: 'Crop Reception' },
+      { path: '/society/dashboard/inspect', icon: '🔍', label: 'Inspection Desk' },
+      { path: '/society/dashboard/grade', icon: '⭐', label: 'Grading & Pricing' },
+      { path: '/society/dashboard/package', icon: '📦', label: 'Packaging & Warehouse' },
+    ]
+  },
+  { path: '/society/dashboard/market', icon: '🌐', label: 'Marketplace' },
+  { path: '/society/dashboard/orders', icon: '🛒', label: 'Buyer Orders' },
+  { path: '/society/dashboard/transport', icon: '🚛', label: 'Transportation' },
+  { path: '/society/dashboard/payments', icon: '💳', label: 'Payments' }
+];
+
+const industryMenuItems = [
+  { path: '/industry/dashboard', icon: '🏭', label: 'Industry Hub' },
+  { path: '/industry/messages', icon: '💬', label: 'Messages' },
 ];
 
 export default function DashboardLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  
+
   // Notification State
   const [notifications, setNotifications] = useState([]);
   const [showNotifications, setShowNotifications] = useState(false);
   const notificationRef = useRef(null);
 
+  // User Dropdown State
+  const [showUserDropdown, setShowUserDropdown] = useState(false);
+  const userDropdownRef = useRef(null);
+
   useEffect(() => {
     fetchNotifications();
-    
-    // Close dropdown on outside click
+
+    // Close dropdowns on outside click
     const handleClickOutside = (event) => {
       if (notificationRef.current && !notificationRef.current.contains(event.target)) {
         setShowNotifications(false);
+      }
+      if (userDropdownRef.current && !userDropdownRef.current.contains(event.target)) {
+        setShowUserDropdown(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -98,6 +156,8 @@ export default function DashboardLayout() {
   if (user?.role === 'farmer') menuItems = farmerMenuItems;
   else if (user?.role === 'buyer') menuItems = buyerMenuItems;
   else if (user?.role === 'admin') menuItems = adminMenuItems;
+  else if (user?.role === 'society') menuItems = societyMenuItems;
+  else if (user?.role === 'industry') menuItems = industryMenuItems;
 
   const handleLogout = () => {
     logout();
@@ -124,33 +184,48 @@ export default function DashboardLayout() {
             {user?.name?.[0]?.toUpperCase() || 'U'}
           </div>
           <div className="sidebar-user-info">
-            <span className="sidebar-user-name">{user?.name || 'User'}</span>
-            <span className={`sidebar-user-role badge ${user?.role === 'admin' ? 'badge-red' : 'badge-green'}`} style={{ fontSize: '0.7rem' }}>
-              {user?.role === 'farmer' ? '🌾 Farmer' : user?.role === 'buyer' ? '🛒 Buyer' : '🛡️ Admin'}
-            </span>
+            <span className="sidebar-user-name">{user?.krushiId || 'User'}</span>
+            <div style={{ display: 'flex', gap: '5px', alignItems: 'center' }}>
+              <span className={`sidebar-user-role badge ${user?.role === 'admin' ? 'badge-red' : 'badge-green'}`} style={{ fontSize: '0.7rem' }}>
+                {user?.role === 'farmer' ? '🌾 Farmer' : user?.role === 'buyer' ? '🛒 Buyer' : user?.role === 'society' ? '🏢 Society' : user?.role === 'industry' ? '🏭 Industry' : '🛡️ Admin'}
+              </span>
+            </div>
           </div>
         </div>
 
         <nav className="sidebar-nav">
-          {menuItems.map((item) => (
-            <NavLink
-              key={item.path}
-              to={item.path}
-              className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
-              onClick={() => setSidebarOpen(false)}
-            >
-              <span className="sidebar-link-icon">{item.icon}</span>
-              <span className="sidebar-link-label">{item.label}</span>
-            </NavLink>
-          ))}
+          {menuItems.map((item, index) => {
+            if (item.type === 'group') {
+              return (
+                <div key={`group-${index}`} className="sidebar-group">
+                  <div className="sidebar-group-label">{item.label}</div>
+                  {item.items.map(subItem => (
+                    <NavLink
+                      key={subItem.path}
+                      to={subItem.path}
+                      className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
+                      onClick={() => setSidebarOpen(false)}
+                    >
+                      <span className="sidebar-link-icon">{subItem.icon}</span>
+                      <span className="sidebar-link-label">{subItem.label}</span>
+                    </NavLink>
+                  ))}
+                </div>
+              );
+            }
+            return (
+              <NavLink
+                key={item.path}
+                to={item.path}
+                className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
+                onClick={() => setSidebarOpen(false)}
+              >
+                <span className="sidebar-link-icon">{item.icon}</span>
+                <span className="sidebar-link-label">{item.label}</span>
+              </NavLink>
+            );
+          })}
         </nav>
-
-        <div className="sidebar-footer">
-          <button className="sidebar-link logout-btn" onClick={handleLogout}>
-            <span className="sidebar-link-icon">🚪</span>
-            <span className="sidebar-link-label">Logout</span>
-          </button>
-        </div>
       </aside>
 
       {/* Main content */}
@@ -163,16 +238,17 @@ export default function DashboardLayout() {
             <h1 className="topbar-title" id="page-title"></h1>
           </div>
           <div className="topbar-right">
+            <LanguageSwitcher />
             <div className="notification-wrapper" ref={notificationRef} style={{ position: 'relative' }}>
-              <button 
-                className="btn-icon topbar-icon" 
-                title="Notifications" 
+              <button
+                className="btn-icon topbar-icon"
+                title="Notifications"
                 onClick={() => setShowNotifications(!showNotifications)}
               >
                 🔔
                 {unreadCount > 0 && <span className="notification-dot" style={{ position: 'absolute', top: 5, right: 5, width: 8, height: 8, background: 'var(--error)', borderRadius: '50%' }} />}
               </button>
-              
+
               {showNotifications && (
                 <div className="notification-dropdown card" style={{ position: 'absolute', top: '100%', right: 0, width: '320px', zIndex: 100, padding: 0, maxHeight: '400px', overflowY: 'auto' }}>
                   <div style={{ padding: 'var(--space-3)', borderBottom: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -200,15 +276,46 @@ export default function DashboardLayout() {
                 </div>
               )}
             </div>
-            <div className="topbar-user hide-mobile">
-              <div className="avatar-placeholder avatar-sm" style={{ background: 'var(--green-100)', color: 'var(--green-800)' }}>
-                {user?.name?.[0]?.toUpperCase() || 'U'}
-              </div>
-              <span style={{ fontSize: '0.875rem', fontWeight: 600 }}>{user?.name}</span>
+            <div className="topbar-user hide-mobile" ref={userDropdownRef} style={{ position: 'relative' }}>
+              <button
+                onClick={() => setShowUserDropdown(!showUserDropdown)}
+                style={{ display: 'flex', alignItems: 'center', gap: '10px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', padding: '4px 8px', borderRadius: 'var(--radius-md)' }}
+                className="user-dropdown-btn"
+              >
+                <div className="avatar-placeholder avatar-sm" style={{ background: 'var(--green-100)', color: 'var(--green-800)' }}>
+                  {user?.name?.[0]?.toUpperCase() || 'U'}
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                  <span style={{ fontSize: '0.875rem', fontWeight: 600, lineHeight: 1.2 }}>{user?.name}</span>
+                  {user?.krushiId && (
+                    <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>ID: {user.krushiId}</span>
+                  )}
+                </div>
+                <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}></span>
+              </button>
+
+              {showUserDropdown && (
+                <div className="card" style={{ position: 'absolute', top: '100%', right: 0, width: '180px', zIndex: 100, padding: 'var(--space-2) 0', marginTop: '10px' }}>
+                  <button className="btn-ghost" style={{ width: '100%', textAlign: 'left', padding: '6px 16px', borderRadius: 0, color: 'var(--text-primary)', fontSize: '0.9rem' }} onClick={() => { setShowUserDropdown(false); navigate(`/${user?.role}/profile`); }}>
+                    👤 Profile
+                  </button>
+                  <button className="btn-ghost" style={{ width: '100%', textAlign: 'left', padding: '6px 16px', borderRadius: 0, color: 'var(--text-primary)', fontSize: '0.9rem' }} onClick={() => { setShowUserDropdown(false); navigate(`/${user?.role}/settings`); }}>
+                    ⚙️ Settings
+                  </button>
+                  <button className="btn-ghost" style={{ width: '100%', textAlign: 'left', padding: '6px 16px', borderRadius: 0, color: 'var(--text-primary)', fontSize: '0.9rem' }} onClick={() => { setShowUserDropdown(false); navigate(`/${user?.role}/support`); }}>
+                    ❓ Help & Support
+                  </button>
+                  <div style={{ borderTop: '1px solid var(--border-color)', margin: 'var(--space-2) 0' }}></div>
+                  <button className="btn-ghost" style={{ width: '100%', textAlign: 'left', padding: '6px 16px', borderRadius: 0, color: 'var(--error)', fontSize: '0.9rem' }} onClick={handleLogout}>
+                    🚪 Logout
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </header>
 
+        <AnnouncementsBanner />
         <div className="dashboard-content">
           <Outlet />
         </div>

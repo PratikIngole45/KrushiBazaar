@@ -46,7 +46,7 @@ const createListing = asyncHandler(async (req, res) => {
     pickupLocation,
     contactNumber,
     images,
-    status: 'active',
+    status: 'listed',
     // Set auto expiry for 30 days
     expiryDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
   });
@@ -62,13 +62,13 @@ const createListing = asyncHandler(async (req, res) => {
 // @route   GET /api/listings
 // @access  Public
 const getListings = asyncHandler(async (req, res) => {
-  // Build query from request query params
-  const query = { status: 'active' };
-  
+  // Build query from request query params — only show society-verified, warehouse-published crops
+  const query = { status: 'published' };
+
   if (req.query.category) {
     query.cropCategory = req.query.category;
   }
-  
+
   if (req.query.search) {
     query.$text = { $search: req.query.search };
   }
@@ -82,7 +82,7 @@ const getListings = asyncHandler(async (req, res) => {
     const lat = parseFloat(req.query.lat);
     const lng = parseFloat(req.query.lng);
     const maxDistance = parseFloat(req.query.maxDistance) || 50; // default to 50 km if not provided
-    
+
     // Radians = distance in km / earth radius in km (approx 6378.1)
     query['pickupLocation.coordinates'] = {
       $geoWithin: {
@@ -105,7 +105,7 @@ const getListings = asyncHandler(async (req, res) => {
     } else {
       demandScore = Math.floor(Math.random() * 30) + 40; // 40-70
     }
-    
+
     // Convert mongoose document to plain object to inject the new field
     const listingObj = listing.toObject();
     listingObj.demandScore = demandScore;
@@ -119,16 +119,20 @@ const getListings = asyncHandler(async (req, res) => {
 // @route   GET /api/listings/my-listings
 // @access  Private/Farmer
 const getFarmerListings = asyncHandler(async (req, res) => {
+  console.log(`[getFarmerListings] Called by user: ${req.user._id}`);
   const farmer = await FarmerProfile.findOne({ userId: req.user._id });
 
   if (!farmer) {
+    console.log(`[getFarmerListings] Farmer profile not found for user: ${req.user._id}`);
     res.status(404);
     throw new Error('Farmer profile not found');
   }
 
   const listings = await CropListing.find({ farmerId: farmer._id })
+    .populate('societyId', 'fullName companyName')
     .sort({ createdAt: -1 });
 
+  console.log(`[getFarmerListings] Found ${listings.length} listings for farmer: ${farmer._id}`);
   res.json(listings);
 });
 
@@ -176,4 +180,270 @@ const deleteListing = asyncHandler(async (req, res) => {
   res.json({ message: 'Listing removed' });
 });
 
-export { createListing, getListings, getFarmerListings, getListingById, deleteListing };
+// @desc    Get all listed crops for society to browse
+// @route   GET /api/listings/procurement/queue
+// @access  Private/Society
+const getProcurementQueue = asyncHandler(async (req, res) => {
+  const pipelineStatuses = [
+    'society_requested', 'farmer_delivered', 'inspected', 
+    'graded', 'price_offered', 'farmer_accepted_price', 'farmer_rejected_price',
+    'packaged', 'in_warehouse', 'published'
+  ];
+  
+  const listings = await CropListing.find({ 
+    $or: [
+      { status: 'listed' },
+      { status: { $in: pipelineStatuses }, societyId: req.user._id }
+    ]
+  })
+    .populate('farmerId', 'fullName address contactNumber profileImage')
+    .sort({ updatedAt: -1 });
+
+  res.json(listings);
+});
+
+// @desc    Society sends a procurement request to farmer
+// @route   PUT /api/listings/:id/society-request
+// @access  Private/Society
+const sendProcurementRequest = asyncHandler(async (req, res) => {
+  const listing = await CropListing.findById(req.params.id);
+  if (!listing) { res.status(404); throw new Error('Listing not found'); }
+  
+  listing.status = 'society_requested';
+  listing.societyId = req.user._id;
+  await listing.save();
+
+  // Emit real-time update to the farmer
+  req.app.get('io').to(listing.userId.toString()).emit('listing_updated', listing);
+
+  res.json(listing);
+});
+
+// @desc    Farmer marks crop as delivered to society
+// @route   PUT /api/listings/:id/mark-delivered
+// @access  Private
+const markDelivered = asyncHandler(async (req, res) => {
+  const listing = await CropListing.findById(req.params.id);
+  if (!listing) { res.status(404); throw new Error('Listing not found'); }
+
+  listing.status = 'farmer_delivered';
+  await listing.save();
+
+  // Emit real-time update to the society
+  if (listing.societyId) {
+    req.app.get('io').to(listing.societyId.toString()).emit('listing_updated', listing);
+  }
+
+  res.json(listing);
+});
+
+// @desc    Society inspects delivered crop
+// @route   PUT /api/listings/:id/inspect
+// @access  Private/Society
+const inspectCrop = asyncHandler(async (req, res) => {
+  const listing = await CropListing.findById(req.params.id);
+  if (!listing) { res.status(404); throw new Error('Listing not found'); }
+
+  listing.inspectionDetails = { ...req.body, inspectedAt: new Date() };
+  listing.status = 'inspected';
+  await listing.save();
+
+  // Emit real-time update to the farmer
+  req.app.get('io').to(listing.userId.toString()).emit('listing_updated', listing);
+  
+  // Emit to society for cross-tab sync
+  req.app.get('io').to(req.user._id.toString()).emit('listing_updated', listing);
+
+  res.json(listing);
+});
+
+// @desc    Society grades inspected crop
+// @route   PUT /api/listings/:id/grade
+// @access  Private/Society
+const gradeAndPriceCrop = asyncHandler(async (req, res) => {
+  const { qualityGrade } = req.body;
+  const listing = await CropListing.findById(req.params.id);
+  if (!listing) { res.status(404); throw new Error('Listing not found'); }
+
+  listing.qualityGrade = qualityGrade;
+  listing.status = qualityGrade === 'Rejected' ? 'rejected' : 'graded';
+  await listing.save();
+
+  // Emit real-time update to the farmer
+  req.app.get('io').to(listing.userId.toString()).emit('listing_updated', listing);
+
+  // Emit to society for cross-tab sync
+  req.app.get('io').to(req.user._id.toString()).emit('listing_updated', listing);
+
+  res.json(listing);
+});
+
+// @desc    Society sets final price and sends offer
+// @route   PUT /api/listings/:id/send-offer
+// @access  Private/Society
+const sendFinalOffer = asyncHandler(async (req, res) => {
+  const { expectedPrice, priceBreakdown } = req.body;
+  const listing = await CropListing.findById(req.params.id);
+  if (!listing) { res.status(404); throw new Error('Listing not found'); }
+
+  listing.expectedPrice = expectedPrice;
+  if (priceBreakdown) {
+    listing.priceBreakdown = priceBreakdown;
+  }
+  listing.status = 'price_offered';
+  await listing.save();
+
+  // Emit real-time update to the farmer
+  req.app.get('io').to(listing.userId.toString()).emit('listing_updated', listing);
+
+  // Emit to society for cross-tab sync
+  req.app.get('io').to(req.user._id.toString()).emit('listing_updated', listing);
+
+  res.json(listing);
+});
+
+// @desc    Farmer accepts or rejects final price offer
+// @route   PUT /api/listings/:id/respond-offer
+// @access  Private/Farmer
+const farmerRespondToOffer = asyncHandler(async (req, res) => {
+  const { action } = req.body; // 'accept' or 'reject'
+  const listing = await CropListing.findById(req.params.id);
+  if (!listing) { res.status(404); throw new Error('Listing not found'); }
+
+  listing.status = action === 'accept' ? 'farmer_accepted_price' : 'farmer_rejected_price';
+  await listing.save();
+
+  // Emit real-time update to the society
+  if (listing.societyId) {
+    req.app.get('io').to(listing.societyId.toString()).emit('listing_updated', listing);
+  }
+
+  res.json(listing);
+});
+
+// @desc    Society packages graded crop
+// @route   PUT /api/listings/:id/package
+// @access  Private/Society
+const packageCrop = asyncHandler(async (req, res) => {
+  const listing = await CropListing.findById(req.params.id);
+  if (!listing) { res.status(404); throw new Error('Listing not found'); }
+
+  listing.packagingDetails = { ...req.body, packagedAt: new Date() };
+  listing.status = 'packaged';
+  await listing.save();
+  res.json(listing);
+});
+
+// @desc    Generate QR and store in warehouse
+// @route   PUT /api/listings/:id/store
+// @access  Private/Society
+const generateQRAndStore = asyncHandler(async (req, res) => {
+  const { warehouseLocation } = req.body;
+  const listing = await CropListing.findById(req.params.id);
+  if (!listing) { res.status(404); throw new Error('Listing not found'); }
+
+  // Generate QR containing all the required data
+  const qrPayload = JSON.stringify({
+    packageId: listing.packagingDetails?.packageId,
+    farmerId: listing.farmerId,
+    societyId: listing.societyId,
+    grade: listing.qualityGrade,
+    batch: listing.packagingDetails?.batchNumber,
+    warehouse: warehouseLocation,
+    packagedAt: listing.packagingDetails?.packagedAt
+  });
+
+  listing.warehouseLocation = warehouseLocation;
+  listing.qrCode = qrPayload;
+  listing.status = 'in_warehouse';
+  await listing.save();
+  res.json(listing);
+});
+
+// @desc    Package, Generate QR and store in warehouse
+// @route   PUT /api/listings/:id/package-and-store
+// @access  Private/Society
+const packageAndStoreCrop = asyncHandler(async (req, res) => {
+  const { packageId, batchNumber, weight, unit, warehouseLocation } = req.body;
+  const listing = await CropListing.findById(req.params.id);
+  if (!listing) { res.status(404); throw new Error('Listing not found'); }
+
+  listing.packagingDetails = { packageId, batchNumber, weight, unit, packagedAt: new Date() };
+  listing.warehouseLocation = warehouseLocation;
+
+  const qrPayload = JSON.stringify({
+    packageId,
+    farmerId: listing.farmerId,
+    societyId: listing.societyId,
+    grade: listing.qualityGrade,
+    batch: batchNumber,
+    warehouse: warehouseLocation,
+    packagedAt: listing.packagingDetails.packagedAt
+  });
+
+  listing.qrCode = qrPayload;
+  listing.status = 'in_warehouse';
+  
+  await listing.save();
+
+  // Emit to society for cross-tab sync
+  req.app.get('io').to(req.user._id.toString()).emit('listing_updated', listing);
+
+  res.json(listing);
+});
+
+// @desc    Get warehouse inventory
+// @route   GET /api/listings/warehouse/inventory
+// @access  Private/Society
+const getWarehouseInventory = asyncHandler(async (req, res) => {
+  const listings = await CropListing.find({ status: { $in: ['in_warehouse', 'published'] }, societyId: req.user._id })
+    .populate('farmerId', 'fullName address contactNumber')
+    .sort({ updatedAt: -1 });
+
+  res.json(listings);
+});
+
+// @desc    Publish a warehouse crop to the marketplace
+// @route   PUT /api/listings/:id/publish
+// @access  Private/Society
+const publishToMarketplace = asyncHandler(async (req, res) => {
+  const listing = await CropListing.findById(req.params.id);
+
+  if (!listing) {
+    res.status(404);
+    throw new Error('Listing not found');
+  }
+
+  if (listing.status !== 'in_warehouse') {
+    res.status(400);
+    throw new Error('Only warehouse crops can be published');
+  }
+
+  listing.status = 'published';
+  await listing.save();
+
+  // Emit to society for cross-tab sync
+  req.app.get('io').to(req.user._id.toString()).emit('listing_updated', listing);
+
+  res.json(listing);
+});
+
+export { 
+  createListing, 
+  getListings, 
+  getFarmerListings, 
+  getListingById, 
+  deleteListing, 
+  getProcurementQueue, 
+  sendProcurementRequest,
+  markDelivered,
+  inspectCrop,
+  gradeAndPriceCrop,
+  sendFinalOffer,
+  farmerRespondToOffer,
+  packageCrop,
+  generateQRAndStore,
+  packageAndStoreCrop,
+  getWarehouseInventory, 
+  publishToMarketplace 
+};

@@ -80,25 +80,31 @@ export default function LandingPage() {
               <span className="badge badge-gold">🌾 India's Smart Agri Marketplace</span>
             </div>
             <h1 className="hero-title">
-              अपनी फसल का <span className="hero-gradient-text">सही दाम</span> पाएं
+              The Complete <span className="hero-gradient-text">Agricultural</span> Ecosystem
             </h1>
             <p className="hero-subtitle">
-              Connect directly with buyers. No middlemen. Get real-time APMC market prices, 
-              list your crops, negotiate fair deals, and earn more from your harvest.
+              Connect Farmers, Cooperatives, Buyers, and Industries seamlessly.
+              Discover real-time prices, negotiate fair deals, and manage bulk contracts with ease.
             </p>
-            <div className="hero-cta-group">
-              <Link to="/register?role=farmer" className="btn btn-primary btn-lg hero-cta">
-                🌾 I'm a Farmer — Sell Crops
+            <div className="hero-cta-grid">
+              <Link to="/register?role=farmer" className="btn btn-accent hero-cta-item" style={{ transform: 'scale(1.05)', boxShadow: '0 4px 15px rgba(255,152,0,0.4)' }}>
+                <span className="cta-icon">👨‍🌾</span> I'm a Farmer
               </Link>
-              <Link to="/register?role=buyer" className="btn btn-secondary btn-lg hero-cta">
-                🛒 I'm a Buyer — Find Crops
+              <Link to="/register?role=society" className="btn btn-primary hero-cta-item">
+                <span className="cta-icon">🤝</span> I'm a Society
+              </Link>
+              <Link to="/register?role=industry" className="btn btn-primary hero-cta-item">
+                <span className="cta-icon">🏭</span> I'm an Industry
+              </Link>
+              <Link to="/register?role=buyer" className="btn btn-primary hero-cta-item">
+                <span className="cta-icon">🛒</span> I'm a Buyer
               </Link>
             </div>
             <div className="hero-trust">
               <div className="trust-avatars">
                 <div className="trust-avatar" style={{ background: '#4caf50' }}>R</div>
                 <div className="trust-avatar" style={{ background: '#ff9800' }}>S</div>
-                <div className="trust-avatar" style={{ background: '#2196f3' }}>A</div>
+                <div className="trust-avatar" style={{ background: '#426447ff' }}>A</div>
                 <div className="trust-avatar" style={{ background: '#9c27b0' }}>M</div>
               </div>
               <p className="trust-text">
@@ -159,12 +165,44 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* Ecosystem Section */}
+      <section id="ecosystem" className="section ecosystem-section bg-light">
+        <div className="container">
+          <h2 className="section-title">The KrushiBazaar Ecosystem</h2>
+          <p className="section-subtitle">
+            A comprehensive platform designed for every stakeholder in agriculture
+          </p>
+          <div className="features-grid">
+            <div className="feature-card card animate-fade-in-up">
+              <div className="feature-icon">👨‍🌾</div>
+              <h3 className="feature-title">For Farmers</h3>
+              <p className="feature-desc">List your crops, check real-time APMC prices, get AI advice, and sell directly to buyers or societies for better margins.</p>
+            </div>
+            <div className="feature-card card animate-fade-in-up" style={{ animationDelay: '0.1s' }}>
+              <div className="feature-icon">🤝</div>
+              <h3 className="feature-title">For Societies</h3>
+              <p className="feature-desc">FPOs and Cooperatives can manage their farmer members, aggregate crop yields, and negotiate lucrative bulk contracts with industries.</p>
+            </div>
+            <div className="feature-card card animate-fade-in-up" style={{ animationDelay: '0.2s' }}>
+              <div className="feature-icon">🏭</div>
+              <h3 className="feature-title">For Industries</h3>
+              <p className="feature-desc">Processing plants and manufacturers can post bulk requirements, secure raw materials, and manage long-term contracts reliably.</p>
+            </div>
+            <div className="feature-card card animate-fade-in-up" style={{ animationDelay: '0.3s' }}>
+              <div className="feature-icon">🛒</div>
+              <h3 className="feature-title">For Buyers</h3>
+              <p className="feature-desc">Traders and individuals can browse fresh produce, negotiate directly with farmers, and ensure quality without middleman commissions.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* How It Works */}
       <section id="how-it-works" className="section how-it-works">
         <div className="container">
-          <h2 className="section-title">How KrushiBazaar Works</h2>
+          <h2 className="section-title">How It Works</h2>
           <p className="section-subtitle">
-            Three simple steps to sell your crops at the best price
+            Three simple steps for seamless agricultural trading
           </p>
           <div className="steps-grid">
             <div className="step-card animate-fade-in-up stagger-1">
@@ -172,8 +210,8 @@ export default function LandingPage() {
                 <span className="step-icon">📝</span>
                 <span className="step-count">1</span>
               </div>
-              <h3>List Your Crop</h3>
-              <p>Add photos, set your price, share your farm location. It takes less than 2 minutes.</p>
+              <h3>Register & Connect</h3>
+              <p>Create your profile as a Farmer, Buyer, Industry, or Society. Verify your details instantly.</p>
             </div>
             <div className="step-connector">
               <svg width="60" height="24" viewBox="0 0 60 24"><path d="M0 12h50M44 4l8 8-8 8" stroke="var(--green-400)" strokeWidth="2" fill="none" /></svg>
@@ -183,8 +221,8 @@ export default function LandingPage() {
                 <span className="step-icon">🤝</span>
                 <span className="step-count">2</span>
               </div>
-              <h3>Get Offers & Negotiate</h3>
-              <p>Buyers browse your listing, send offers. Chat directly and negotiate the best deal.</p>
+              <h3>Discover & Negotiate</h3>
+              <p>Browse listings or post requirements. Chat directly to negotiate prices and terms.</p>
             </div>
             <div className="step-connector">
               <svg width="60" height="24" viewBox="0 0 60 24"><path d="M0 12h50M44 4l8 8-8 8" stroke="var(--green-400)" strokeWidth="2" fill="none" /></svg>
@@ -194,8 +232,8 @@ export default function LandingPage() {
                 <span className="step-icon">💰</span>
                 <span className="step-count">3</span>
               </div>
-              <h3>Sell & Earn More</h3>
-              <p>Complete the deal, receive token payment, and earn more than traditional mandi prices.</p>
+              <h3>Secure Trade</h3>
+              <p>Finalize the deal, arrange logistics, and complete secure payments with zero middlemen fees.</p>
             </div>
           </div>
         </div>
@@ -261,16 +299,13 @@ export default function LandingPage() {
       <section className="section cta-section">
         <div className="container">
           <div className="cta-card">
-            <h2 className="cta-title">Ready to Get Better Prices for Your Crops?</h2>
+            <h2 className="cta-title">Ready to Join India's Smartest Agri Network?</h2>
             <p className="cta-subtitle">
-              Join thousands of farmers who are already earning 15-25% more by selling directly through KrushiBazaar.
+              Join thousands of farmers, societies, industries, and buyers already transforming agriculture through KrushiBazaar.
             </p>
-            <div className="cta-buttons">
-              <Link to="/register?role=farmer" className="btn btn-accent btn-lg">
-                🌾 Start Selling Today
-              </Link>
-              <Link to="/register?role=buyer" className="btn btn-outline btn-lg" style={{ borderColor: '#fff', color: '#fff' }}>
-                🛒 Register as Buyer
+            <div className="cta-buttons" style={{ display: 'flex', justifyContent: 'center' }}>
+              <Link to="/register" className="btn btn-accent btn-lg">
+                🚀 Create Your Free Account
               </Link>
             </div>
           </div>
@@ -287,7 +322,7 @@ export default function LandingPage() {
                 <span className="brand-text">Krushi<span className="brand-highlight">Bazaar</span></span>
               </div>
               <p className="footer-desc">
-                India's smart agricultural marketplace connecting farmers directly with buyers for better prices and transparent trading.
+                India's smart agricultural ecosystem connecting farmers, societies, industries, and buyers for better prices and transparent trading.
               </p>
             </div>
             <div className="footer-links-group">

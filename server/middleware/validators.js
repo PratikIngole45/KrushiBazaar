@@ -52,8 +52,8 @@ export const validateRegister = [
     .matches(/[!@#$%^&*(),.?":{}|<>]/)
     .withMessage('Password must contain at least one special character'),
   body('role')
-    .isIn(['farmer', 'buyer'])
-    .withMessage('Role must be either farmer or buyer'),
+    .isIn(['farmer', 'buyer', 'society', 'industry'])
+    .withMessage('Role must be farmer, buyer, society, or industry'),
   body('name')
     .trim()
     .isLength({ min: 2, max: 100 })

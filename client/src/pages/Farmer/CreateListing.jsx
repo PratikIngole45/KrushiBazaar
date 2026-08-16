@@ -100,6 +100,9 @@ export default function CreateListing() {
       else if (Number(form.expectedPrice) <= 0) newErrors.expectedPrice = 'Must be > 0';
       if (!form.minimumPrice) newErrors.minimumPrice = 'Minimum price is required';
       else if (Number(form.minimumPrice) <= 0) newErrors.minimumPrice = 'Must be > 0';
+      else if (priceRecommendation && Number(form.minimumPrice) < priceRecommendation.minPrice) {
+        newErrors.minimumPrice = `Cannot be lower than the Government MSP of ₹${Math.floor(priceRecommendation.minPrice)}`;
+      }
     } else if (step === 3) {
       if (!form.state) newErrors.state = 'State is required';
       if (form.state === 'Other' && !form.otherState?.trim()) newErrors.otherState = 'State name is required';
@@ -677,7 +680,7 @@ export default function CreateListing() {
                 </div>
               )}
               <button type="button" className="btn btn-accent btn-lg" disabled={loading} onClick={handleSubmit}>
-                {loading ? 'Publishing...' : '🚀 Publish Crop'}
+                {loading ? 'Submitting...' : '🚀 Submit for Procurement'}
               </button>
             </div>
           )}
@@ -691,8 +694,8 @@ export default function CreateListing() {
             <div className="success-icon-wrapper">
               ✓
             </div>
-            <h2>Crop Published!</h2>
-            <p>Your crop is now live on the marketplace. Buyers can start sending you offers immediately.</p>
+            <h2>Request Submitted!</h2>
+            <p>Your crop procurement request has been sent to the Agricultural Society. They will review it shortly.</p>
             <button
               className="btn btn-primary"
               style={{ width: '100%', padding: '14px', fontSize: '1rem', borderRadius: '12px' }}

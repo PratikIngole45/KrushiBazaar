@@ -2,8 +2,12 @@ import asyncHandler from 'express-async-handler';
 import User from '../models/User.js';
 import CropListing from '../models/CropListing.js';
 import Transaction from '../models/Transaction.js';
+import Order from '../models/Order.js';
 import FarmerProfile from '../models/FarmerProfile.js';
 import BuyerProfile from '../models/BuyerProfile.js';
+import Announcement from '../models/Announcement.js';
+import Dispute from '../models/Dispute.js';
+import Scheme from '../models/Scheme.js';
 
 // @desc    Get overall system statistics
 // @route   GET /api/admin/stats
@@ -11,22 +15,66 @@ import BuyerProfile from '../models/BuyerProfile.js';
 export const getSystemStats = asyncHandler(async (req, res) => {
   const totalFarmers = await User.countDocuments({ role: 'farmer' });
   const totalBuyers = await User.countDocuments({ role: 'buyer' });
+  const totalSocieties = await User.countDocuments({ role: 'society' });
+  const totalIndustries = await User.countDocuments({ role: 'industry' });
   const activeListings = await CropListing.countDocuments({ status: 'active' });
   
   // Aggregate total transaction volume
-  const volumeResult = await Transaction.aggregate([
-    { $match: { status: 'completed' } },
-    { $group: { _id: null, totalVolume: { $sum: '$amount' } } }
+  const volumeResult = await Order.aggregate([
+    { $match: { status: { $in: ['delivered', 'buyer_paid_society', 'completed'] } } },
+    { $group: { _id: null, totalVolume: { $sum: '$totalPrice' } } }
   ]);
   
   const totalVolume = volumeResult.length > 0 ? volumeResult[0].totalVolume : 0;
 
+  // Aggregate user growth by month (last 6 months)
+  const sixMonthsAgo = new Date();
+  sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
+  
+  const userGrowth = await User.aggregate([
+    { $match: { createdAt: { $gte: sixMonthsAgo } } },
+    { $group: {
+        _id: { $dateToString: { format: "%Y-%m", date: "$createdAt" } },
+        count: { $sum: 1 }
+    }},
+    { $sort: { _id: 1 } }
+  ]);
+  const userGrowthChart = userGrowth.map(u => ({ month: u._id, users: u.count }));
+
+  // Aggregate transaction volume by month
+  const volumeGrowth = await Order.aggregate([
+    { $match: { status: { $in: ['delivered', 'buyer_paid_society', 'completed'] }, createdAt: { $gte: sixMonthsAgo } } },
+    { $group: {
+        _id: { $dateToString: { format: "%Y-%m", date: "$createdAt" } },
+        volume: { $sum: '$totalPrice' }
+    }},
+    { $sort: { _id: 1 } }
+  ]);
+  const volumeChart = volumeGrowth.map(v => ({ month: v._id, volume: v.volume }));
+
+  // Aggregate active listings by crop category
+  const cropCats = await CropListing.aggregate([
+    { $match: { status: { $in: ['listed', 'published', 'active'] } } },
+    { $group: {
+        _id: '$cropCategory',
+        count: { $sum: 1 }
+    }}
+  ]);
+  const cropChart = cropCats.map(c => ({ name: c._id || 'Unknown', value: c.count }));
+
   res.json({
-    totalUsers: totalFarmers + totalBuyers,
+    totalUsers: totalFarmers + totalBuyers + totalSocieties + totalIndustries,
     totalFarmers,
     totalBuyers,
+    totalSocieties,
+    totalIndustries,
     activeListings,
-    totalVolume
+    totalVolume,
+    charts: {
+      userGrowth: userGrowthChart,
+      volumeGrowth: volumeChart,
+      cropCategories: cropChart
+    }
   });
 });
 
@@ -35,7 +83,7 @@ export const getSystemStats = asyncHandler(async (req, res) => {
 // @access  Private/Admin
 export const getUsers = asyncHandler(async (req, res) => {
   const { role } = req.query;
-  const query = role ? { role } : { role: { $in: ['farmer', 'buyer'] } };
+  const query = role ? { role } : { role: { $in: ['farmer', 'buyer', 'society', 'industry'] } };
   
   const users = await User.find(query).select('-password').sort('-createdAt').lean();
   
@@ -85,4 +133,158 @@ export const toggleUserStatus = asyncHandler(async (req, res) => {
     message: `User ${newStatus ? 'activated' : 'suspended'} successfully`,
     isActive: newStatus 
   });
+});
+
+// @desc    Get all crop listings for moderation
+// @route   GET /api/admin/listings
+// @access  Private/Admin
+export const getListings = asyncHandler(async (req, res) => {
+  const listings = await CropListing.find({})
+    .populate('farmer', 'name krushiId mobileNumber')
+    .sort({ createdAt: -1 });
+  res.json(listings);
+});
+
+// @desc    Update crop listing status
+// @route   PUT /api/admin/listings/:id/status
+// @access  Private/Admin
+export const updateListingStatus = asyncHandler(async (req, res) => {
+  const { status } = req.body;
+  const listing = await CropListing.findById(req.params.id);
+
+  if (listing) {
+    listing.status = status;
+    const updatedListing = await listing.save();
+    res.json(updatedListing);
+  } else {
+    res.status(404);
+    throw new Error('Listing not found');
+  }
+});
+
+// @desc    Create a new global announcement
+// @route   POST /api/admin/announcements
+// @access  Private/Admin
+export const createAnnouncement = asyncHandler(async (req, res) => {
+  const { title, message, targetRole, type } = req.body;
+
+  if (!title || !message) {
+    res.status(400);
+    throw new Error('Please provide title and message for the announcement');
+  }
+
+  const announcement = await Announcement.create({
+    title,
+    message,
+    targetRole: targetRole || 'all',
+    type: type || 'info',
+    createdBy: req.user._id
+  });
+
+  res.status(201).json(announcement);
+});
+
+// @desc    Get all announcements
+// @route   GET /api/admin/announcements
+// @access  Private/Admin
+export const getAdminAnnouncements = asyncHandler(async (req, res) => {
+  const announcements = await Announcement.find({}).sort({ createdAt: -1 });
+  res.json(announcements);
+});
+
+// @desc    Get all disputes
+// @route   GET /api/admin/disputes
+// @access  Private/Admin
+export const getDisputes = asyncHandler(async (req, res) => {
+  const disputes = await Dispute.find({})
+    .populate('transaction')
+    .populate('raisedBy', 'name krushiId role mobileNumber')
+    .populate('against', 'name krushiId role mobileNumber')
+    .sort({ createdAt: -1 });
+  res.json(disputes);
+});
+
+// @desc    Resolve a dispute
+// @route   PUT /api/admin/disputes/:id/resolve
+// @access  Private/Admin
+export const resolveDispute = asyncHandler(async (req, res) => {
+  const { status, adminNotes } = req.body;
+  const dispute = await Dispute.findById(req.params.id).populate('transaction');
+
+  if (!dispute) {
+    res.status(404);
+    throw new Error('Dispute not found');
+  }
+
+  dispute.status = status;
+  if (adminNotes) dispute.adminNotes = adminNotes;
+  await dispute.save();
+
+  // If the dispute implies a resolution on the transaction, we could update it here.
+  // E.g., if resolved_refunded, maybe mark the transaction as refunded.
+  if (status === 'resolved_refunded' && dispute.transaction) {
+    dispute.transaction.status = 'failed'; // Simplification for refund
+    await dispute.transaction.save();
+  }
+
+  res.json(dispute);
+});
+
+// @desc    Get all schemes (admin view)
+// @route   GET /api/admin/schemes
+// @access  Private/Admin
+export const getAdminSchemes = asyncHandler(async (req, res) => {
+  const schemes = await Scheme.find({}).sort({ createdAt: -1 });
+  res.json(schemes);
+});
+
+// @desc    Create a new scheme
+// @route   POST /api/admin/schemes
+// @access  Private/Admin
+export const createScheme = asyncHandler(async (req, res) => {
+  const { title, description, category, eligibility, benefits, applicationLink, isActive } = req.body;
+  
+  const scheme = await Scheme.create({
+    title, description, category, eligibility, benefits, applicationLink, isActive
+  });
+  
+  res.status(201).json(scheme);
+});
+
+// @desc    Update a scheme
+// @route   PUT /api/admin/schemes/:id
+// @access  Private/Admin
+export const updateScheme = asyncHandler(async (req, res) => {
+  const scheme = await Scheme.findById(req.params.id);
+  
+  if (scheme) {
+    scheme.title = req.body.title || scheme.title;
+    scheme.description = req.body.description || scheme.description;
+    scheme.category = req.body.category || scheme.category;
+    scheme.eligibility = req.body.eligibility || scheme.eligibility;
+    scheme.benefits = req.body.benefits || scheme.benefits;
+    scheme.applicationLink = req.body.applicationLink !== undefined ? req.body.applicationLink : scheme.applicationLink;
+    scheme.isActive = req.body.isActive !== undefined ? req.body.isActive : scheme.isActive;
+    
+    const updatedScheme = await scheme.save();
+    res.json(updatedScheme);
+  } else {
+    res.status(404);
+    throw new Error('Scheme not found');
+  }
+});
+
+// @desc    Delete a scheme
+// @route   DELETE /api/admin/schemes/:id
+// @access  Private/Admin
+export const deleteScheme = asyncHandler(async (req, res) => {
+  const scheme = await Scheme.findById(req.params.id);
+  
+  if (scheme) {
+    await scheme.deleteOne();
+    res.json({ message: 'Scheme removed' });
+  } else {
+    res.status(404);
+    throw new Error('Scheme not found');
+  }
 });

@@ -96,6 +96,14 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  const updateUser = useCallback((newUserData) => {
+    setUser((prev) => {
+      const updated = { ...prev, ...newUserData };
+      localStorage.setItem('krushibazaar_user', JSON.stringify(updated));
+      return updated;
+    });
+  }, []);
+
   const logout = useCallback(() => {
     setUser(null);
     localStorage.removeItem('krushibazaar_user');
@@ -154,6 +162,7 @@ export function AuthProvider({ children }) {
     resendOtp,
     verifyOtp,
     logout,
+    updateUser,
     loading,
     error,
     socket: globalSocket

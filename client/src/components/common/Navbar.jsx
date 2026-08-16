@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useState } from 'react';
+import LanguageSwitcher from './LanguageSwitcher';
 import './Navbar.css';
 
 export default function Navbar() {
@@ -39,6 +40,7 @@ export default function Navbar() {
               <Link to="/market-prices" className="nav-link" onClick={() => setMobileOpen(false)}>
                 Market Prices
               </Link>
+              <LanguageSwitcher />
               <Link to="/login" className="nav-link" onClick={() => setMobileOpen(false)}>
                 Login
               </Link>
@@ -49,7 +51,7 @@ export default function Navbar() {
           ) : (
             <>
               <Link
-                to={user.role === 'farmer' ? '/farmer/dashboard' : '/buyer/dashboard'}
+                to={`/${user.role}/dashboard`}
                 className="nav-link"
                 onClick={() => setMobileOpen(false)}
               >
@@ -60,6 +62,7 @@ export default function Navbar() {
                   Market Prices
                 </Link>
               )}
+              <LanguageSwitcher />
               <div className="nav-user-section">
                 <div className="nav-user-info">
                   <div className="avatar-placeholder avatar-sm">

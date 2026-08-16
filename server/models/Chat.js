@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 const ChatSchema = new mongoose.Schema({
   participants: [{
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-    role: { type: String, enum: ['farmer', 'buyer'], required: true }
+    role: { type: String, enum: ['farmer', 'buyer', 'society', 'industry', 'admin'], required: true }
   }],
   listingId: { type: mongoose.Schema.Types.ObjectId, ref: 'CropListing' }, // Optional, linking chat to a specific listing
   lastMessage: {

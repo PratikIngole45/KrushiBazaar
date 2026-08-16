@@ -1,12 +1,62 @@
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import axios from 'axios';
 import { useAuth } from '../../context/AuthContext';
-import { buyerDashboardStats } from '../../data/mockData';
 import CropAlertsPanel from '../../components/buyer/CropAlertsPanel';
 import './BuyerDashboard.css';
 import '../Farmer/FarmerDashboard.css';
 
 export default function BuyerDashboard() {
-  const { user } = useAuth();
+  const { user, socket } = useAuth();
+  const [stats, setStats] = useState({
+    activeOrders: 0,
+    completedOrders: 0,
+    totalSpent: 0
+  });
+  const [notifications, setNotifications] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchDashboardData = async () => {
+      try {
+        const token = user?.token;
+        const res = await axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/analytics/buyer`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        setStats(res.data.summary);
+      } catch (err) {
+        console.error('Failed to load buyer stats', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchDashboardData();
+  }, [user]);
+
+  useEffect(() => {
+    if (!socket) return;
+    
+    const handleOrderEvent = (order) => {
+      setNotifications(prev => [
+        { icon: '🛒', text: `Order update for ${order.cropListingId?.cropName || 'Crop'}: ${order.status.replace(/_/g, ' ')}`, time: 'Just now' },
+        ...prev
+      ].slice(0, 5)); // keep last 5
+      
+      // Update stats optimistically
+      setStats(prevStats => ({
+        ...prevStats,
+        activeOrders: order.status === 'placed' || order.status === 'society_accepted' || order.status === 'transport_assigned' || order.status === 'in_transit' ? prevStats.activeOrders + 1 : prevStats.activeOrders
+      }));
+    };
+
+    socket.on('new_order', handleOrderEvent);
+    socket.on('order_updated', handleOrderEvent);
+
+    return () => {
+      socket.off('new_order', handleOrderEvent);
+      socket.off('order_updated', handleOrderEvent);
+    };
+  }, [socket]);
 
   return (
     <div className="buyer-dashboard animate-fade-in">
@@ -24,29 +74,29 @@ export default function BuyerDashboard() {
         <div className="dash-stat-card">
           <div className="dash-stat-icon icon-gradient-blue">🛒</div>
           <div className="dash-stat-info">
-            <span className="dash-stat-value">{buyerDashboardStats.activePurchases}</span>
-            <span className="dash-stat-label">Active Purchases</span>
+            <span className="dash-stat-value">{loading ? '...' : stats.activeOrders}</span>
+            <span className="dash-stat-label">Active Orders</span>
           </div>
         </div>
         <div className="dash-stat-card">
           <div className="dash-stat-icon icon-gradient-green">✅</div>
           <div className="dash-stat-info">
-            <span className="dash-stat-value">{buyerDashboardStats.totalPurchases}</span>
+            <span className="dash-stat-value">{loading ? '...' : stats.completedOrders}</span>
             <span className="dash-stat-label">Total Purchases</span>
           </div>
         </div>
         <div className="dash-stat-card">
           <div className="dash-stat-icon icon-gradient-gold">💳</div>
           <div className="dash-stat-info">
-            <span className="dash-stat-value">₹{(buyerDashboardStats.monthSpending / 1000).toFixed(0)}K</span>
-            <span className="dash-stat-label">This Month Spending</span>
+            <span className="dash-stat-value">₹{loading ? '...' : (stats.totalSpent / 1000).toFixed(0)}K</span>
+            <span className="dash-stat-label">Total Spending</span>
           </div>
         </div>
         <div className="dash-stat-card">
-          <div className="dash-stat-icon icon-gradient-red">♡</div>
+          <div className="dash-stat-icon icon-gradient-red">⭐</div>
           <div className="dash-stat-info">
-            <span className="dash-stat-value">{buyerDashboardStats.savedListings}</span>
-            <span className="dash-stat-label">Saved Listings</span>
+            <span className="dash-stat-value">{loading ? '...' : stats.totalOrders}</span>
+            <span className="dash-stat-label">Total Orders Placed</span>
           </div>
         </div>
       </div>
@@ -55,20 +105,19 @@ export default function BuyerDashboard() {
         <div className="card" style={{ padding: 'var(--space-6)' }}>
           <h3 style={{ marginBottom: 'var(--space-4)' }}>🔔 Recent Notifications</h3>
           <div className="activity-list">
-            {[
-              { icon: '✅', text: 'Ramesh Patil accepted your offer for Soybean — ₹5,350/Q', time: '1 hour ago' },
-              { icon: '💬', text: 'New message from Ganesh regarding Onion listing', time: '3 hours ago' },
-              { icon: '🌾', text: 'New Soybean listing near Akola — 50Q at ₹5,400/Q', time: '5 hours ago' },
-              { icon: '💳', text: 'Token payment of ₹2,000 successful', time: '1 day ago' },
-            ].map((item, i) => (
-              <div key={i} className="activity-item">
-                <span className="activity-icon">{item.icon}</span>
-                <div className="activity-info">
-                  <p className="activity-text">{item.text}</p>
-                  <span className="activity-time">{item.time}</span>
+            {notifications.length === 0 ? (
+              <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', textAlign: 'center', padding: '1rem 0' }}>No recent notifications.</p>
+            ) : (
+              notifications.map((item, i) => (
+                <div key={i} className="activity-item">
+                  <span className="activity-icon">{item.icon}</span>
+                  <div className="activity-info">
+                    <p className="activity-text">{item.text}</p>
+                    <span className="activity-time">{item.time}</span>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
 
@@ -79,9 +128,9 @@ export default function BuyerDashboard() {
               <span>🔍</span>
               <span>Browse Crops</span>
             </Link>
-            <Link to="/buyer/my-offers" className="quick-action-btn">
-              <span>💰</span>
-              <span>My Offers ({buyerDashboardStats.pendingOffers})</span>
+            <Link to="/buyer/orders" className="quick-action-btn">
+              <span>📦</span>
+              <span>My Orders</span>
             </Link>
             <Link to="/buyer/saved" className="quick-action-btn">
               <span>♡</span>
