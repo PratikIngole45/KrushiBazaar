@@ -15,6 +15,7 @@ export default function MarketPrices() {
     market: '',
     category: '',
     search: '',
+    date: '',
   });
 
   // Autofill if user loads slightly after mount
@@ -40,8 +41,13 @@ export default function MarketPrices() {
       if (filters.state) params.append('state', filters.state);
       if (filters.district) params.append('district', filters.district);
       if (filters.search) params.append('search', filters.search);
+      if (filters.date) {
+        // Format the date to dd/mm/yyyy for Agmarknet API
+        const [year, month, day] = filters.date.split('-');
+        params.append('date', `${day}/${month}/${year}`);
+      }
       // Currently API doesn't support market or category filtering directly but we could filter it locally or update backend
-      
+
       const { data } = await axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/market-prices?${params.toString()}`);
       setMarketPrices(data);
       setError(null);
@@ -59,7 +65,7 @@ export default function MarketPrices() {
       fetchPrices();
     }, 500);
     return () => clearTimeout(timeoutId);
-  }, [filters.state, filters.district, filters.market, filters.category, filters.search]);
+  }, [filters.state, filters.district, filters.market, filters.category, filters.search, filters.date]);
 
   const handleFilterChange = (e) => {
     const { name, value } = e.target;
@@ -70,12 +76,20 @@ export default function MarketPrices() {
   };
 
   const resetFilters = () => {
-    setFilters({ state: '', district: '', taluka: '', market: '', category: '', search: '' });
+    setFilters({ state: '', district: '', taluka: '', market: '', category: '', search: '', date: '' });
   };
 
-  // Local filtering for category and market since API currently doesn't filter by those directly
+  // Helper to normalize strings for robust comparison (handles Chhatrapati vs Chattrapati)
+  const normalize = (str) => {
+    let s = (str || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (s.includes('chhatrapati') || s.includes('chattrapati')) return 'chhatrapatisambhajinagar';
+    return s;
+  };
+
+  // Local filtering for district, category and market to strictly enforce user selection
   const filteredPrices = marketPrices.filter(price => {
-    if (filters.market && price.marketName !== filters.market) return false;
+    if (filters.district && normalize(price.district) !== normalize(filters.district)) return false;
+    if (filters.market && normalize(price.marketName) !== normalize(filters.market)) return false;
     if (filters.category && price.cropCategory !== filters.category) return false;
     return true;
   });
@@ -93,8 +107,8 @@ export default function MarketPrices() {
 
       {/* Filters */}
       <div className="filters-card card">
-        <div className="filters-top-row">
-          <div className="search-wrapper" style={{ maxWidth: '400px' }}>
+        <div className="filters-top-row" style={{ display: 'flex', gap: 'var(--space-3)', alignItems: 'center', marginBottom: 'var(--space-4)', flexWrap: 'wrap' }}>
+          <div className="search-wrapper" style={{ flex: '1', minWidth: '250px', maxWidth: '400px' }}>
             <span className="search-icon">🔍</span>
             <input
               type="text"
@@ -102,6 +116,17 @@ export default function MarketPrices() {
               placeholder="Search crop name, market..."
               value={filters.search}
               onChange={(e) => setFilters(prev => ({ ...prev, search: e.target.value }))}
+            />
+          </div>
+          <div className="date-wrapper" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>📅 Date:</span>
+            <input 
+              type="date" 
+              className="form-select" 
+              value={filters.date} 
+              onChange={(e) => setFilters(prev => ({ ...prev, date: e.target.value }))}
+              style={{ width: 'auto', padding: '6px 12px' }}
+              max={new Date().toISOString().split('T')[0]} // Max date is today
             />
           </div>
           {activeFilterCount > 0 && (
@@ -204,8 +229,8 @@ export default function MarketPrices() {
           <div className="empty-icon">🏢</div>
           <h3>{marketPrices.length === 0 ? "No Government Data Available" : "Market Not Reporting Today"}</h3>
           <p>
-            {marketPrices.length === 0 
-              ? "The Agmarknet API hasn't received any commodity price updates for this region today. APMC markets typically upload their data in the late afternoon." 
+            {marketPrices.length === 0
+              ? "The Agmarknet API hasn't received any commodity price updates for this region today. APMC markets typically upload their data in the late afternoon."
               : "The specific market or category you selected hasn't reported any prices to the government portal today."}
           </p>
           <button className="btn btn-outline btn-sm mt-3" onClick={resetFilters}>Reset All Filters</button>

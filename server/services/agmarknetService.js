@@ -22,6 +22,7 @@ export const fetchLiveGovernmentData = async (queryParams) => {
     const filters = {};
     if (queryParams.state) filters['filters[state]'] = queryParams.state;
     if (queryParams.district) filters['filters[district]'] = queryParams.district;
+    if (queryParams.date) filters['filters[arrival_date]'] = queryParams.date;
 
     // The government API often spells crops differently (e.g., "Soyabean" instead of "Soybean")
     if (queryParams.commodity) {

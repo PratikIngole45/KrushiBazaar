@@ -342,8 +342,8 @@ export default function LandingPage() {
             <div className="footer-links-group">
               <h4>Contact</h4>
               <a href="mailto:krushibazzar01@gmail.com">krushibazzar01@gmail.com</a>
-              <a href="tel:+918788880380">+91 8788880380</a>
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Akola, Maharashtra, India</p>
+              <a href="tel:+918788880380">+91 878888XXXX</a>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Amravati, Maharashtra, India</p>
             </div>
           </div>
           <div className="footer-bottom">

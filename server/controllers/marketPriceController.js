@@ -20,23 +20,25 @@ const getDbPrices = async (queryTemplate, search) => {
 // @route   GET /api/market-prices
 // @access  Public
 const getMarketPrices = asyncHandler(async (req, res) => {
-  const { state, district, crop, search } = req.query;
+  const { state, district, crop, search, date } = req.query;
 
   let prices = null;
 
   // 1. Tier 1: Exact Match (State + District)
   if (state && district) {
-    prices = await fetchLiveGovernmentData({ state, district, commodity: crop });
+    prices = await fetchLiveGovernmentData({ state, district, commodity: crop, date });
   }
 
   // 2. Tier 2: State Level (Nearby Districts)
-  if ((!prices || prices.length === 0) && state) {
-    prices = await fetchLiveGovernmentData({ state, commodity: crop });
+  // Only fallback to State level if the user didn't explicitly request a specific district
+  if ((!prices || prices.length === 0) && state && !district) {
+    prices = await fetchLiveGovernmentData({ state, commodity: crop, date });
   }
 
   // 3. Tier 3: National Level (Other States)
-  if (!prices || prices.length === 0) {
-    prices = await fetchLiveGovernmentData({ commodity: crop });
+  // Only fallback to National level if the user didn't explicitly request a specific state/district
+  if ((!prices || prices.length === 0) && !state && !district) {
+    prices = await fetchLiveGovernmentData({ commodity: crop, date });
   }
 
   // Process live data if found
@@ -61,15 +63,23 @@ const getMarketPrices = asyncHandler(async (req, res) => {
     let dbPrices = [];
     const baseQuery = {};
     if (crop) baseQuery.cropName = { $regex: escapeRegex(crop), $options: 'i' };
+    if (date) {
+      const [day, month, year] = date.split('/');
+      if (day && month && year) {
+        const startDate = new Date(`${year}-${month}-${day}T00:00:00.000Z`);
+        const endDate = new Date(`${year}-${month}-${day}T23:59:59.999Z`);
+        baseQuery.priceDate = { $gte: startDate, $lte: endDate };
+      }
+    }
 
     // Tier 1: Exact
     if (state && district) dbPrices = await getDbPrices({ ...baseQuery, state, district }, search);
     
     // Tier 2: State
-    if (dbPrices.length === 0 && state) dbPrices = await getDbPrices({ ...baseQuery, state }, search);
+    if (dbPrices.length === 0 && state && !district) dbPrices = await getDbPrices({ ...baseQuery, state }, search);
     
     // Tier 3: National
-    if (dbPrices.length === 0) dbPrices = await getDbPrices(baseQuery, search);
+    if (dbPrices.length === 0 && !state && !district) dbPrices = await getDbPrices(baseQuery, search);
 
     prices = dbPrices;
   }
