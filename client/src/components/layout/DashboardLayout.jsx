@@ -3,6 +3,7 @@ import { useAuth } from '../../context/AuthContext';
 import axios from 'axios';
 import Navbar from '../common/Navbar';
 import AnnouncementsBanner from './AnnouncementsBanner';
+import Toast from '../common/Toast';
 import './DashboardLayout.css';
 import { useState, useEffect, useRef } from 'react';
 import LanguageSwitcher from '../common/LanguageSwitcher';
@@ -47,6 +48,21 @@ const societyMenuItems = [
   { path: '/society/messages', icon: '💬', label: 'Messages' },
   {
     type: 'group',
+    label: 'Pipeline & Process',
+    items: [
+      { path: '/society/dashboard/hub', icon: '📥', label: 'Procurement Hub' },
+      { path: '/society/dashboard/reception', icon: '🚚', label: 'Crop Reception' },
+      { path: '/society/dashboard/inspect', icon: '🔍', label: 'Inspection Desk' },
+      { path: '/society/dashboard/grade', icon: '⭐', label: 'Grading & Pricing' },
+      { path: '/society/dashboard/package', icon: '📦', label: 'Packaging & Warehouse' },
+    ]
+  },
+  { path: '/society/dashboard/market', icon: '🌐', label: 'Marketplace' },
+  { path: '/society/dashboard/orders', icon: '🛒', label: 'Buyer Orders' },
+  { path: '/society/dashboard/transport', icon: '🚛', label: 'Transportation' },
+  { path: '/society/dashboard/payments', icon: '💳', label: 'Payments' },
+  {
+    type: 'group',
     label: 'Partner Management',
     items: [
       { path: '/society/dashboard/crm', icon: '🧑‍🌾', label: 'Farmer CRM' },
@@ -60,22 +76,7 @@ const societyMenuItems = [
       { path: '/society/dashboard/inventory-tracker', icon: '⏳', label: 'Shelf-Life Tracker' },
       { path: '/society/dashboard/qc-lab', icon: '🧪', label: 'Smart QC Lab' },
     ]
-  },
-  {
-    type: 'group',
-    label: 'Pipeline & Process',
-    items: [
-      { path: '/society/dashboard/hub', icon: '📥', label: 'Procurement Hub' },
-      { path: '/society/dashboard/reception', icon: '🚚', label: 'Crop Reception' },
-      { path: '/society/dashboard/inspect', icon: '🔍', label: 'Inspection Desk' },
-      { path: '/society/dashboard/grade', icon: '⭐', label: 'Grading & Pricing' },
-      { path: '/society/dashboard/package', icon: '📦', label: 'Packaging & Warehouse' },
-    ]
-  },
-  { path: '/society/dashboard/market', icon: '🌐', label: 'Marketplace' },
-  { path: '/society/dashboard/orders', icon: '🛒', label: 'Buyer Orders' },
-  { path: '/society/dashboard/transport', icon: '🚛', label: 'Transportation' },
-  { path: '/society/dashboard/payments', icon: '💳', label: 'Payments' }
+  }
 ];
 
 const industryMenuItems = [
@@ -84,13 +85,14 @@ const industryMenuItems = [
 ];
 
 export default function DashboardLayout() {
-  const { user, logout } = useAuth();
+  const { user, logout, socket } = useAuth();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Notification State
   const [notifications, setNotifications] = useState([]);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [toastMsg, setToastMsg] = useState('');
   const notificationRef = useRef(null);
 
   // User Dropdown State
@@ -112,6 +114,20 @@ export default function DashboardLayout() {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleNewNotification = (notif) => {
+      setNotifications(prev => [notif, ...prev]);
+      setToastMsg(notif.title);
+    };
+
+    socket.on('new notification', handleNewNotification);
+    return () => {
+      socket.off('new notification', handleNewNotification);
+    };
+  }, [socket]);
 
   const fetchNotifications = async () => {
     try {
@@ -180,9 +196,13 @@ export default function DashboardLayout() {
         </div>
 
         <div className="sidebar-user">
-          <div className="avatar-placeholder" style={{ background: 'var(--green-700)', color: '#fff' }}>
-            {user?.name?.[0]?.toUpperCase() || 'U'}
-          </div>
+          {user?.profileImage ? (
+            <img src={user.profileImage} alt="Profile" style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover' }} />
+          ) : (
+            <div className="avatar-placeholder" style={{ background: 'var(--green-700)', color: '#fff' }}>
+              {((user?.role === 'society' || user?.role === 'buyer' || user?.role === 'industry') && user?.companyName ? user.companyName : user?.name)?.[0]?.toUpperCase() || 'U'}
+            </div>
+          )}
           <div className="sidebar-user-info">
             <span className="sidebar-user-name">{user?.krushiId || 'User'}</span>
             <div style={{ display: 'flex', gap: '5px', alignItems: 'center' }}>
@@ -282,11 +302,17 @@ export default function DashboardLayout() {
                 style={{ display: 'flex', alignItems: 'center', gap: '10px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', padding: '4px 8px', borderRadius: 'var(--radius-md)' }}
                 className="user-dropdown-btn"
               >
-                <div className="avatar-placeholder avatar-sm" style={{ background: 'var(--green-100)', color: 'var(--green-800)' }}>
-                  {user?.name?.[0]?.toUpperCase() || 'U'}
-                </div>
+                {user?.profileImage ? (
+                  <img src={user.profileImage} alt="Profile" className="avatar-sm" style={{ width: '32px', height: '32px', borderRadius: '50%', objectFit: 'cover' }} />
+                ) : (
+                  <div className="avatar-placeholder avatar-sm" style={{ background: 'var(--green-100)', color: 'var(--green-800)' }}>
+                    {((user?.role === 'society' || user?.role === 'buyer' || user?.role === 'industry') && user?.companyName ? user.companyName : user?.name)?.[0]?.toUpperCase() || 'U'}
+                  </div>
+                )}
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
-                  <span style={{ fontSize: '0.875rem', fontWeight: 600, lineHeight: 1.2 }}>{user?.name}</span>
+                  <span style={{ fontSize: '0.875rem', fontWeight: 600, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '150px' }}>
+                    {(user?.role === 'society' || user?.role === 'buyer' || user?.role === 'industry') && user?.companyName ? user.companyName : user?.name}
+                  </span>
                   {user?.krushiId && (
                     <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>ID: {user.krushiId}</span>
                   )}
@@ -320,6 +346,7 @@ export default function DashboardLayout() {
           <Outlet />
         </div>
       </main>
+      <Toast message={toastMsg} onClose={() => setToastMsg('')} type="info" />
     </div>
   );
 }

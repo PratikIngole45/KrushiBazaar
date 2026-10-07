@@ -23,6 +23,10 @@ const AnnouncementSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
     required: true
+  },
+  expiresAt: {
+    type: Date,
+    expires: 0
   }
 }, { timestamps: true });
 

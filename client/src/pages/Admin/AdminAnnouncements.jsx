@@ -11,6 +11,8 @@ export default function AdminAnnouncements() {
   const [message, setMessage] = useState('');
   const [targetRole, setTargetRole] = useState('all');
   const [type, setType] = useState('info');
+  const [editingId, setEditingId] = useState(null);
+  const [expiresInHours, setExpiresInHours] = useState('0');
 
   useEffect(() => {
     fetchAnnouncements();
@@ -36,19 +38,64 @@ export default function AdminAnnouncements() {
 
     try {
       const token = JSON.parse(localStorage.getItem('krushibazaar_user'))?.token;
-      await axios.post(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/admin/announcements`, {
-        title, message, targetRole, type
-      }, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const payload = { title, message, targetRole, type };
       
-      setTitle('');
-      setMessage('');
-      alert('Broadcast sent successfully!');
+      if (expiresInHours !== '0') {
+        payload.expiresInHours = expiresInHours;
+      } else if (editingId) {
+        payload.expiresInHours = 0; // Clear expiration if set to never during edit
+      }
+
+      if (editingId) {
+        await axios.put(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/admin/announcements/${editingId}`, payload, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        alert('Broadcast updated successfully!');
+      } else {
+        await axios.post(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/admin/announcements`, payload, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        alert('Broadcast sent successfully!');
+      }
+      
+      cancelEdit();
       fetchAnnouncements();
     } catch (error) {
-      console.error('Failed to send broadcast', error);
-      alert('Failed to send broadcast');
+      console.error('Failed to save broadcast', error);
+      alert('Failed to save broadcast');
+    }
+  };
+
+  const handleEdit = (announcement) => {
+    setEditingId(announcement._id);
+    setTitle(announcement.title);
+    setMessage(announcement.message);
+    setTargetRole(announcement.targetRole);
+    setType(announcement.type);
+    setExpiresInHours('0'); // Default to 0 on edit unless we want to calculate remaining hours
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setTitle('');
+    setMessage('');
+    setTargetRole('all');
+    setType('info');
+    setExpiresInHours('0');
+  };
+
+  const handleDelete = async (id) => {
+    if (!window.confirm('Are you sure you want to delete this broadcast?')) return;
+    try {
+      const token = JSON.parse(localStorage.getItem('krushibazaar_user'))?.token;
+      await axios.delete(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/admin/announcements/${id}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      fetchAnnouncements();
+    } catch (error) {
+      console.error('Failed to delete broadcast', error);
+      alert('Failed to delete broadcast');
     }
   };
 
@@ -65,7 +112,7 @@ export default function AdminAnnouncements() {
         <div className="card" style={{ padding: 'var(--space-6)', height: 'fit-content' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: 'var(--space-5)' }}>
             <div className="icon-gradient-blue" style={{ width: '40px', height: '40px', fontSize: '1.2rem' }}>✍️</div>
-            <h3 style={{ margin: 0 }}>Compose Broadcast</h3>
+            <h3 style={{ margin: 0 }}>{editingId ? 'Edit Broadcast' : 'Compose Broadcast'}</h3>
           </div>
           
           <form onSubmit={handleBroadcast}>
@@ -125,11 +172,33 @@ export default function AdminAnnouncements() {
                   <option value="error">Critical (Red)</option>
                 </select>
               </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)', flex: '1 1 150px' }}>
+                <label style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.95rem' }}>Auto Expire</label>
+                <select 
+                  className="input-field" 
+                  value={expiresInHours} 
+                  onChange={e => setExpiresInHours(e.target.value)}
+                  style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid var(--gray-300)', backgroundColor: 'var(--gray-50)' }}
+                >
+                  <option value="0">Never (Manual Delete)</option>
+                  <option value="1">1 Hour</option>
+                  <option value="24">24 Hours (1 Day)</option>
+                  <option value="72">72 Hours (3 Days)</option>
+                  <option value="168">1 Week</option>
+                </select>
+              </div>
             </div>
 
-            <button type="submit" className="btn btn-primary" style={{ width: '100%', padding: '14px', fontSize: '1rem', fontWeight: 600, borderRadius: '8px', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '10px' }}>
-              <span>🚀</span> Send Broadcast Now
-            </button>
+            <div style={{ display: 'flex', gap: 'var(--space-4)' }}>
+              <button type="submit" className="btn btn-primary" style={{ flex: 1, padding: '14px', fontSize: '1rem', fontWeight: 600, borderRadius: '8px', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '10px' }}>
+                <span>🚀</span> {editingId ? 'Update Broadcast' : 'Send Broadcast'}
+              </button>
+              {editingId && (
+                <button type="button" onClick={cancelEdit} className="btn" style={{ padding: '14px', fontSize: '1rem', fontWeight: 600, borderRadius: '8px', border: '1px solid var(--gray-300)', backgroundColor: 'white', color: 'var(--text-secondary)' }}>
+                  Cancel
+                </button>
+              )}
+            </div>
           </form>
         </div>
 
@@ -156,14 +225,23 @@ export default function AdminAnnouncements() {
                   border: '1px solid var(--gray-200)',
                   borderLeftWidth: '4px'
                 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-                    <span style={{ fontWeight: 600, fontSize: '1.05rem', color: 'var(--text-primary)' }}>{a.title}</span>
-                    <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{new Date(a.createdAt).toLocaleString()}</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', alignItems: 'flex-start' }}>
+                    <span style={{ fontWeight: 600, fontSize: '1.05rem', color: 'var(--text-primary)', paddingRight: '10px' }}>{a.title}</span>
+                    <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexShrink: 0 }}>
+                      <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{new Date(a.createdAt).toLocaleString()}</span>
+                      <button onClick={() => handleEdit(a)} title="Edit Broadcast" style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1rem', padding: '0 4px' }}>✏️</button>
+                      <button onClick={() => handleDelete(a._id)} title="Delete Broadcast" style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1rem', padding: '0 4px' }}>🗑️</button>
+                    </div>
                   </div>
                   <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: '12px' }}>{a.message}</p>
-                  <div style={{ display: 'flex', gap: '8px' }}>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                     <span className="badge badge-gray" style={{ fontSize: '0.7rem' }}>🎯 Audience: {a.targetRole.toUpperCase()}</span>
                     <span className="badge badge-gray" style={{ fontSize: '0.7rem' }}>💬 Type: {a.type.toUpperCase()}</span>
+                    {a.expiresAt && (
+                      <span className="badge badge-gray" style={{ fontSize: '0.7rem', color: '#ef4444', backgroundColor: '#fef2f2' }}>
+                        ⏳ Expires: {new Date(a.expiresAt).toLocaleString()}
+                      </span>
+                    )}
                   </div>
                 </div>
               ))}

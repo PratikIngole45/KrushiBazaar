@@ -34,8 +34,8 @@
 }
 
 .chatbot-window {
-  width: 350px;
-  height: 500px;
+  width: 400px;
+  height: 550px;
   background-color: white;
   border-radius: 16px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
@@ -153,10 +153,10 @@
 
 .chatbot-input {
   display: flex;
-  padding: 15px;
+  padding: 12px;
   background-color: white;
   border-top: 1px solid #eee;
-  gap: 10px;
+  gap: 8px;
 }
 
 .chatbot-input input {
@@ -173,7 +173,7 @@
   border-color: #2E7D32;
 }
 
-.chatbot-input button {
+.chatbot-input .send-btn {
   background-color: #2E7D32;
   color: white;
   border: none;
@@ -184,11 +184,11 @@
   transition: background-color 0.2s;
 }
 
-.chatbot-input button:hover:not(:disabled) {
+.chatbot-input .send-btn:hover:not(:disabled) {
   background-color: #1B5E20;
 }
 
-.chatbot-input button:disabled {
+.chatbot-input .send-btn:disabled {
   background-color: #ccc;
   cursor: not-allowed;
 }

@@ -29,6 +29,12 @@ export default function RegisterPage() {
     societyRegNo: '',
     gstNumber: '',
     industryType: 'Food Processing',
+    societyType: 'Agricultural Cooperative',
+    establishmentYear: '',
+    designation: 'Manager',
+    tradeLicenseNo: '',
+    businessAddress: '',
+    pinCode: '',
     otherState: '',
     otherDistrict: '',
     otherTaluka: '',
@@ -108,14 +114,31 @@ export default function RegisterPage() {
     if (!form.name.trim()) err.name = 'Name is required';
     if (!form.state) err.state = 'Select state';
     if (form.state === 'Other' && !form.otherState?.trim()) err.otherState = 'State name is required';
-    
+
     if (!form.district) err.district = 'Select district';
     if (form.district === 'Other' && !form.otherDistrict?.trim()) err.otherDistrict = 'District name is required';
-    
+
     if (!form.taluka) err.taluka = 'Select taluka';
     if (form.taluka === 'Other' && !form.otherTaluka?.trim()) err.otherTaluka = 'Taluka name is required';
-    
+
     if (form.role === 'farmer' && !form.village.trim()) err.village = 'Village is required';
+
+    if (form.role === 'buyer') {
+      if (!form.companyName.trim()) err.companyName = 'Company / Business Name is required';
+      if (!form.businessAddress.trim()) err.businessAddress = 'Business Address is required';
+      if (!form.pinCode.trim()) err.pinCode = 'PIN Code is required';
+    }
+
+    if (form.role === 'society') {
+      if (!form.companyName.trim()) err.companyName = 'Society Name is required';
+      if (!form.societyRegNo.trim()) err.societyRegNo = 'Society Registration No. is required';
+      if (!form.tradeLicenseNo.trim()) err.tradeLicenseNo = 'License No. is required';
+      if (!form.name.trim()) err.name = 'Authorized Person Name is required';
+      if (!form.businessAddress.trim()) err.businessAddress = 'Complete Address is required';
+      if (!form.pinCode.trim()) err.pinCode = 'PIN Code is required';
+      if (form.role === 'society' && !form.village.trim()) err.village = 'Village / City is required';
+    }
+    
     setErrors(err);
     return Object.keys(err).length === 0;
   };
@@ -131,12 +154,12 @@ export default function RegisterPage() {
       }
 
       const res = await sendOtp(form.email);
-      
+
       // If success OR if backend says OTP was recently sent (cooldown error), proceed to Step 2!
       if (res.success || (res.error && res.error.includes('Please wait'))) {
         lastSentEmailRef.current = form.email;
         // Only restart cooldown if it was an actual new send, otherwise leave frontend cooldown alone if it's running
-        if (res.success) startCooldown(30); 
+        if (res.success) startCooldown(30);
         setStep(2);
         setErrors((prev) => ({ ...prev, email: '' }));
       } else {
@@ -165,7 +188,7 @@ export default function RegisterPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validateStep3()) return;
-    
+
     const result = await register({
       mobileNumber: form.mobile,
       email: form.email,
@@ -178,9 +201,15 @@ export default function RegisterPage() {
       village: form.village,
       companyName: form.companyName,
       buyerType: form.buyerType,
+      tradeLicenseNo: form.tradeLicenseNo,
+      businessAddress: form.businessAddress,
+      pinCode: form.pinCode,
       societyRegNo: form.societyRegNo,
       gstNumber: form.gstNumber,
-      industryType: form.industryType
+      industryType: form.industryType,
+      societyType: form.societyType,
+      establishmentYear: form.establishmentYear,
+      designation: form.designation
     });
 
     if (result.success) {
@@ -359,27 +388,117 @@ export default function RegisterPage() {
               {/* Step 3: Profile */}
               {step === 3 && (
                 <div className="animate-fade-in">
-                  <div className="form-group">
-                    <label className="form-label">
-                      {form.role === 'society' ? 'Society Name' : form.role === 'industry' ? 'Company Name' : 'Full Name'}
-                    </label>
-                    <input 
-                      type="text" 
-                      name="name" 
-                      className={`form-input ${errors.name ? 'input-error' : ''}`} 
-                      placeholder={`Enter your ${form.role === 'society' ? 'society name' : form.role === 'industry' ? 'company name' : 'full name'}`} 
-                      value={form.name} 
-                      onChange={handleChange} 
-                    />
-                    {errors.name && <span className="form-error">{errors.name}</span>}
-                  </div>
+                  {form.role !== 'society' && (
+                    <div className="form-group">
+                      <label className="form-label">
+                        {form.role === 'industry' ? 'Company Name' : 'Full Name'}
+                      </label>
+                      <input
+                        type="text"
+                        name="name"
+                        className={`form-input ${errors.name ? 'input-error' : ''}`}
+                        placeholder={`Enter your ${form.role === 'industry' ? 'company name' : 'full name'}`}
+                        value={form.name}
+                        onChange={handleChange}
+                      />
+                      {errors.name && <span className="form-error">{errors.name}</span>}
+                    </div>
+                  )}
+
+                  {form.role === 'society' && (
+                    <>
+                      <h3 style={{ marginBottom: 'var(--space-3)', fontSize: '1.2rem', color: 'var(--primary-dark)' }}>Society Details</h3>
+                      
+                      <div className="form-group">
+                        <label className="form-label">Society Name *</label>
+                        <input type="text" name="companyName" className={`form-input ${errors.companyName ? 'input-error' : ''}`} placeholder="Enter your society name" value={form.companyName} onChange={handleChange} />
+                        {errors.companyName && <span className="form-error">{errors.companyName}</span>}
+                      </div>
+
+                      <div className="form-group">
+                        <label className="form-label">Society Registration No. *</label>
+                        <input type="text" name="societyRegNo" className={`form-input ${errors.societyRegNo ? 'input-error' : ''}`} placeholder="Enter registration number" value={form.societyRegNo} onChange={handleChange} />
+                        {errors.societyRegNo && <span className="form-error">{errors.societyRegNo}</span>}
+                      </div>
+
+                      <div className="form-group">
+                        <label className="form-label">Society Type *</label>
+                        <select name="societyType" className="form-select" value={form.societyType} onChange={handleChange}>
+                          <option value="Agricultural Cooperative">Agricultural Cooperative</option>
+                          <option value="APMC">APMC</option>
+                          <option value="Farmer Cooperative">Farmer Cooperative</option>
+                        </select>
+                      </div>
+
+                      <div className="form-row-2col">
+                        <div className="form-group">
+                          <label className="form-label">License No *</label>
+                          <input type="text" name="tradeLicenseNo" className={`form-input ${errors.tradeLicenseNo ? 'input-error' : ''}`} placeholder="Enter license number" value={form.tradeLicenseNo} onChange={handleChange} />
+                          {errors.tradeLicenseNo && <span className="form-error">{errors.tradeLicenseNo}</span>}
+                        </div>
+                        <div className="form-group">
+                          <label className="form-label">Year of Establishment</label>
+                          <input type="text" name="establishmentYear" className="form-input" placeholder="YYYY" value={form.establishmentYear} onChange={handleChange} />
+                        </div>
+                      </div>
+
+                      <h3 style={{ marginTop: 'var(--space-5)', marginBottom: 'var(--space-3)', fontSize: '1.2rem', color: 'var(--primary-dark)' }}>Authorized Person</h3>
+
+                      <div className="form-group">
+                        <label className="form-label">Authorized Person Name *</label>
+                        <input type="text" name="name" className={`form-input ${errors.name ? 'input-error' : ''}`} placeholder="Enter full name" value={form.name} onChange={handleChange} />
+                        {errors.name && <span className="form-error">{errors.name}</span>}
+                      </div>
+
+                      <div className="form-group">
+                        <label className="form-label">Designation *</label>
+                        <select name="designation" className="form-select" value={form.designation} onChange={handleChange}>
+                          <option value="Manager">Manager</option>
+                          <option value="Secretary">Secretary</option>
+                          <option value="Chairman">Chairman</option>
+                        </select>
+                      </div>
+
+                      <div className="form-row-2col">
+                        <div className="form-group">
+                          <label className="form-label">Mobile Number *</label>
+                          <input type="text" className="form-input" value={form.mobile} disabled />
+                        </div>
+                        <div className="form-group">
+                          <label className="form-label">Email Address *</label>
+                          <input type="text" className="form-input" value={form.email} disabled />
+                        </div>
+                      </div>
+
+                      <h3 style={{ marginTop: 'var(--space-5)', marginBottom: 'var(--space-3)', fontSize: '1.2rem', color: 'var(--primary-dark)' }}>Society Location</h3>
+
+                      <div className="form-group">
+                        <label className="form-label">Complete Address *</label>
+                        <input type="text" name="businessAddress" className={`form-input ${errors.businessAddress ? 'input-error' : ''}`} placeholder="Enter society address" value={form.businessAddress} onChange={handleChange} />
+                        {errors.businessAddress && <span className="form-error">{errors.businessAddress}</span>}
+                      </div>
+                    </>
+                  )}
 
                   {form.role === 'buyer' && (
                     <>
                       <div className="form-group">
-                        <label className="form-label">Company Name (Optional)</label>
-                        <input type="text" name="companyName" className="form-input" placeholder="e.g., Suresh Traders" value={form.companyName} onChange={handleChange} />
+                        <label className="form-label">Company / Business Name</label>
+                        <input type="text" name="companyName" className={`form-input ${errors.companyName ? 'input-error' : ''}`} placeholder="e.g., Suresh Traders" value={form.companyName} onChange={handleChange} />
+                        {errors.companyName && <span className="form-error">{errors.companyName}</span>}
                       </div>
+
+                      <div className="form-row-2col">
+                        <div className="form-group">
+                          <label className="form-label">GSTIN <span style={{ color: '#94a3b8', fontSize: '0.8rem', fontWeight: 'normal' }}>(Optional)</span></label>
+                          <input type="text" name="gstNumber" className="form-input" placeholder="Enter GSTIN" value={form.gstNumber} onChange={handleChange} />
+                        </div>
+                        <div className="form-group">
+                          <label className="form-label">Registration / License No. <span style={{ color: '#94a3b8', fontSize: '0.8rem', fontWeight: 'normal' }}>(Optional)</span></label>
+                          <input type="text" name="tradeLicenseNo" className="form-input" placeholder="Enter registration number" value={form.tradeLicenseNo} onChange={handleChange} />
+                        </div>
+                      </div>
+
                       <div className="form-group">
                         <label className="form-label">Buyer Type</label>
                         <select name="buyerType" className="form-select" value={form.buyerType} onChange={handleChange}>
@@ -390,6 +509,12 @@ export default function RegisterPage() {
                           <option value="Individual">Individual</option>
                           <option value="Industry">Industry</option>
                         </select>
+                      </div>
+
+                      <div className="form-group">
+                        <label className="form-label">Business Address</label>
+                        <input type="text" name="businessAddress" className={`form-input ${errors.businessAddress ? 'input-error' : ''}`} placeholder="Enter complete address" value={form.businessAddress} onChange={handleChange} />
+                        {errors.businessAddress && <span className="form-error">{errors.businessAddress}</span>}
                       </div>
                     </>
                   )}
@@ -440,14 +565,32 @@ export default function RegisterPage() {
                       {errors.taluka && <span className="form-error">{errors.taluka}</span>}
                       {errors.otherTaluka && <span className="form-error">{errors.otherTaluka}</span>}
                     </div>
-                    {form.role === 'farmer' && (
+                    {(form.role === 'farmer' || form.role === 'society') && (
                       <div className="form-group">
-                        <label className="form-label">Village</label>
-                        <input type="text" name="village" className={`form-input ${errors.village ? 'input-error' : ''}`} placeholder="Enter village name" value={form.village} onChange={handleChange} />
+                        <label className="form-label">{form.role === 'society' ? 'Village / City *' : 'Village'}</label>
+                        <input type="text" name="village" className={`form-input ${errors.village ? 'input-error' : ''}`} placeholder={`Enter ${form.role === 'society' ? 'village or city' : 'village name'}`} value={form.village} onChange={handleChange} />
                         {errors.village && <span className="form-error">{errors.village}</span>}
                       </div>
                     )}
+                    {form.role === 'buyer' && (
+                      <div className="form-group">
+                        <label className="form-label">PIN Code *</label>
+                        <input type="text" name="pinCode" className={`form-input ${errors.pinCode ? 'input-error' : ''}`} placeholder="Enter PIN Code" value={form.pinCode} onChange={handleChange} />
+                        {errors.pinCode && <span className="form-error">{errors.pinCode}</span>}
+                      </div>
+                    )}
                   </div>
+                  
+                  {form.role === 'society' && (
+                    <div className="form-row">
+                      <div className="form-group">
+                        <label className="form-label">PIN Code *</label>
+                        <input type="text" name="pinCode" className={`form-input ${errors.pinCode ? 'input-error' : ''}`} placeholder="Enter PIN Code" value={form.pinCode} onChange={handleChange} />
+                        {errors.pinCode && <span className="form-error">{errors.pinCode}</span>}
+                      </div>
+                      <div className="form-group"></div>
+                    </div>
+                  )}
 
                   <div className="form-row-between" style={{ marginTop: 'var(--space-4)' }}>
                     <button type="button" className="btn btn-ghost" onClick={() => setStep(2)}>← Back</button>

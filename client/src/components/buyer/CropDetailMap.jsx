@@ -37,8 +37,10 @@ export default function CropDetailMap({ pickupCoordinates }) {
     if (!mapInstanceRef.current && window.L && mapRef.current) {
       mapInstanceRef.current = window.L.map(mapRef.current).setView([farmerLat, farmerLng], 12);
 
-      window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors'
+      // Use standard Google Maps Roadmap
+      window.L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+        maxZoom: 22,
+        attribution: '&copy; Google Maps'
       }).addTo(mapInstanceRef.current);
 
       // Add Farmer Marker

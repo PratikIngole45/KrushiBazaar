@@ -85,8 +85,8 @@ export default function MyListings() {
 
   const tabs = [
     { id: 'listed', label: 'My Market Listings', count: farmerListings.filter(l => l.status === 'listed').length },
-    { id: 'requests', label: 'Action Required', count: farmerListings.filter(l => ['society_requested', 'price_offered'].includes(l.status)).length },
     { id: 'processing', label: 'In Processing / Live', count: farmerListings.filter(l => ['farmer_delivered', 'inspected', 'graded', 'farmer_accepted_price', 'packaged', 'in_warehouse', 'published'].includes(l.status)).length },
+    { id: 'requests', label: 'Action Required', count: farmerListings.filter(l => ['society_requested', 'price_offered'].includes(l.status)).length },
     { id: 'completed', label: 'Completed', count: farmerListings.filter(l => ['sold', 'expired', 'archived', 'paused', 'rejected', 'farmer_rejected_price'].includes(l.status)).length },
   ];
 

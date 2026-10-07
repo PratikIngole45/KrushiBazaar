@@ -1,21 +1,48 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import asyncHandler from 'express-async-handler';
+import CropListing from '../models/CropListing.js';
 
 // Initialize the Gemini API client
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
-const systemInstruction = `You are KrushiMitra AI, an expert agricultural advisor and digital assistant for an Indian farming cooperative platform called KrushiBazaar. 
+const getSystemInstruction = (user, listings = [], language = 'en-IN') => {
+  const langNames = {
+    'mr-IN': 'Marathi', 'hi-IN': 'Hindi', 'ta-IN': 'Tamil', 'te-IN': 'Telugu',
+    'kn-IN': 'Kannada', 'gu-IN': 'Gujarati', 'bn-IN': 'Bengali', 'pa-IN': 'Punjabi',
+    'ml-IN': 'Malayalam', 'en-IN': 'English'
+  };
+  const targetLang = langNames[language] || 'English';
+
+  let instruction = `You are KrushiMitra AI, an expert agricultural advisor and digital assistant for an Indian farming cooperative platform called KrushiBazaar. 
 Your goal is to assist Indian farmers with accurate, helpful, and concise information.
-You should provide guidance on crop prices, market trends, pest control, weather preparation, and how to use the KrushiBazaar platform (like listing crops, accepting smart prices, and packaging).
+You should provide guidance on crop prices, market trends, pest control, weather preparation, and how to use the KrushiBazaar platform.
 Do not answer questions that are not related to agriculture, farming, or the platform. Politely decline if asked about unrelated topics.
 Keep your answers brief and easy to understand for farmers. Always maintain a helpful, respectful tone (Namaste).
-CRITICAL RULE ON LANGUAGE: You must automatically detect the language the user is speaking in, and ALWAYS reply in that exact same language. For example, if they speak Marathi, reply in Marathi. If they speak Tamil, reply in Tamil. Do not use English unless the user explicitly speaks English.`;
+CRITICAL RULE ON LANGUAGE: The user's interface is set to ${targetLang}. You MUST ALWAYS generate your entire response in native, grammatically flawless ${targetLang}. Do NOT mix languages (e.g. do not mix Hindi grammar with Marathi words).
+
+[USER CONTEXT]
+The user you are speaking to is named ${user?.name || 'a farmer'}. 
+They are a ${user?.role || 'user'} registered in ${user?.district || 'Unknown District'}, ${user?.state || 'Unknown State'}.
+If they ask for local prices or weather, you can assume they are asking about this location.`;
+
+  if (listings && listings.length > 0) {
+    instruction += `\n\n[FARMER'S RECENT UPLOADS]
+This farmer currently has the following active/recent listings on KrushiBazaar:
+`;
+    listings.forEach(l => {
+      instruction += `- ${l.quantity} ${l.unit} of ${l.cropName} (Category: ${l.cropCategory}) at ₹${l.expectedPrice}/${l.unit}. Status: ${l.status}. Listed on: ${new Date(l.createdAt).toLocaleDateString()}.\n`;
+    });
+    instruction += `If the user asks about their own crops, sales, or listings, use this data to answer accurately. DO NOT hallucinate listings that are not here.`;
+  }
+  
+  return instruction;
+};
 
 // @desc    Process chat messages using Gemini AI
 // @route   POST /api/ai/chat
 // @access  Private
 const processChat = asyncHandler(async (req, res) => {
-  const { history, message } = req.body;
+  const { history, message, language } = req.body;
 
   if (!process.env.GEMINI_API_KEY) {
     res.status(500);
@@ -25,10 +52,19 @@ const processChat = asyncHandler(async (req, res) => {
   try {
     const aiClient = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
     
+    // Fetch user's listings to inject into context (without any PII like email/phone)
+    let userListings = [];
+    if (req.user && req.user.role === 'Farmer') {
+      userListings = await CropListing.find({ farmerId: req.user._id })
+        .select('cropName cropCategory quantity unit expectedPrice status createdAt')
+        .sort('-createdAt')
+        .limit(5); // Get the 5 most recent listings
+    }
+    
     // Select the model
     const model = aiClient.getGenerativeModel({ 
-      model: "gemini-flash-latest",
-      systemInstruction: systemInstruction 
+      model: "gemini-3.5-flash",
+      systemInstruction: getSystemInstruction(req.user, userListings, language)
     });
 
     // Format the history for Gemini (roles: 'user' and 'model')
@@ -65,15 +101,40 @@ const processChat = asyncHandler(async (req, res) => {
     });
 
     // Send the user's message
-    const result = await chat.sendMessage(message);
+    let messageContent = message;
+    
+    // If there is an image, format it as a multipart request for Gemini Vision
+    if (req.body.image) {
+      const base64String = req.body.image.split(',')[1];
+      const mimeType = req.body.image.match(/[^:]\w+\/[\w-+\d.]+(?=;|,)/)[0];
+      
+      messageContent = [
+        { text: message || 'Please analyze this image related to my farming question.' },
+        {
+          inlineData: {
+            data: base64String,
+            mimeType: mimeType
+          }
+        }
+      ];
+    }
+
+    const result = await chat.sendMessage(messageContent);
     const response = await result.response;
     const text = response.text();
 
     res.json({ reply: text });
   } catch (error) {
     console.error('Gemini API Error details:', error);
+    
+    // Graceful fallback for API overload or rate limiting
+    if (error?.message?.includes('503') || error?.message?.includes('429') || error?.message?.includes('overloaded')) {
+      res.json({ reply: "🙏 Namaste! I am currently assisting many other farmers and experiencing high demand. Please try asking your question again in a minute." });
+      return;
+    }
+    
     res.status(500);
-    throw new Error(`AI Error: ${error.message}`);
+    throw new Error(`We encountered a problem connecting to the assistant. Please try again later.`);
   }
 });
 

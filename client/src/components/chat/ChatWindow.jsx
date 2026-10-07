@@ -12,29 +12,29 @@ export default function ChatWindow({ chat, socket, user, onBack, updateChatList 
     socket.emit('join chat', chat._id);
 
     // Attach listeners
-    const handleMessageReceived = (newMessageRecieved) => {
-      if (!chat || chat._id !== newMessageRecieved.chatId) {
+    const handleMessageReceived = (newMessageReceived) => {
+      if (!chat || chat._id !== newMessageReceived.chatId) {
         socket.emit('message delivered', { 
-          messageId: newMessageRecieved._id, 
-          senderId: newMessageRecieved.senderId 
+          messageId: newMessageReceived._id, 
+          senderId: newMessageReceived.senderId 
         });
       } else {
         setMessages((prev) => {
-          if (prev.some(m => m._id === newMessageRecieved._id)) return prev;
-          return [...prev, newMessageRecieved];
+          if (prev.some(m => m._id === newMessageReceived._id)) return prev;
+          return [...prev, newMessageReceived];
         });
         
         socket.emit('messages seen', { 
           chatId: chat._id, 
-          senderId: newMessageRecieved.senderId 
+          senderId: newMessageReceived.senderId 
         });
         
         updateChatList({
           ...chat,
           lastMessage: {
-            text: newMessageRecieved.text,
-            senderId: newMessageRecieved.senderId,
-            timestamp: newMessageRecieved.createdAt
+            text: newMessageReceived.text,
+            senderId: newMessageReceived.senderId,
+            timestamp: newMessageReceived.createdAt
           }
         });
       }
@@ -60,13 +60,13 @@ export default function ChatWindow({ chat, socket, user, onBack, updateChatList 
       }
     };
 
-    socket.on('message recieved', handleMessageReceived);
+    socket.on('message received', handleMessageReceived);
     socket.on('message saved', handleMessageSaved);
     socket.on('message status updated', handleStatusUpdated);
     socket.on('messages status updated bulk', handleBulkStatus);
 
     return () => {
-      socket.off('message recieved', handleMessageReceived);
+      socket.off('message received', handleMessageReceived);
       socket.off('message saved', handleMessageSaved);
       socket.off('message status updated', handleStatusUpdated);
       socket.off('messages status updated bulk', handleBulkStatus);

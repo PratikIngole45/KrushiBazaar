@@ -17,46 +17,68 @@ export const fetchLiveGovernmentData = async (queryParams) => {
     return null; // Return null to signal the controller to use the fallback database
   }
 
-  try {
-    // Convert generic query params into the specific format expected by data.gov.in
-    const filters = {};
-    if (queryParams.state) filters['filters[state]'] = queryParams.state;
-    if (queryParams.district) filters['filters[district]'] = queryParams.district;
-    if (queryParams.date) filters['filters[arrival_date]'] = queryParams.date;
+  // Loop backwards up to 7 days
+  const maxAttempts = 7; 
+  let currentDate = new Date(); // Start with today
 
-    // The government API often spells crops differently (e.g., "Soyabean" instead of "Soybean")
-    if (queryParams.commodity) {
-      let comm = queryParams.commodity;
-      if (comm.toLowerCase() === 'soybean') comm = 'Soyabean';
-      filters['filters[commodity]'] = comm;
-    }
-
-    const response = await axios.get(API_BASE_URL, {
-      params: {
-        'api-key': apiKey,
-        format: 'json',
-        limit: 50,
-        ...filters
-      }
-    });
-
-    if (response.data && response.data.records) {
-      return response.data.records.map(record => ({
-        cropName: queryParams.commodity || record.commodity,
-        marketName: record.market,
-        state: record.state,
-        district: record.district,
-        minPrice: parseFloat(record.min_price),
-        maxPrice: parseFloat(record.max_price),
-        avgPrice: parseFloat(record.modal_price) || ((parseFloat(record.min_price) + parseFloat(record.max_price)) / 2),
-        priceDate: new Date(record.arrival_date),
-        source: 'agmarknet-live'
-      }));
-    }
-
-    return [];
-  } catch (error) {
-    console.error("❌ Error fetching live data from data.gov.in:", error.message);
-    return null; // Fallback on error
+  // If the user provided a calendar date (DD/MM/YYYY), start looping backwards from that date
+  if (queryParams.date) {
+    const [day, month, year] = queryParams.date.split('/');
+    currentDate = new Date(`${year}-${month}-${day}T00:00:00`);
   }
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      const filters = {};
+      if (queryParams.state) filters['filters[state]'] = queryParams.state;
+      if (queryParams.district) filters['filters[district]'] = queryParams.district;
+      
+      // Format the dynamically checked date as DD/MM/YYYY
+      const dd = String(currentDate.getDate()).padStart(2, '0');
+      const mm = String(currentDate.getMonth() + 1).padStart(2, '0'); // January is 0!
+      const yyyy = currentDate.getFullYear();
+      filters['filters[arrival_date]'] = `${dd}/${mm}/${yyyy}`;
+
+      // The government API often spells crops differently (e.g., "Soyabean" instead of "Soybean")
+      if (queryParams.commodity) {
+        let comm = queryParams.commodity;
+        if (comm.toLowerCase() === 'soybean') comm = 'Soyabean';
+        filters['filters[commodity]'] = comm;
+      }
+
+      const response = await axios.get(API_BASE_URL, {
+        timeout: 5000,
+        params: {
+          'api-key': apiKey,
+          format: 'json',
+          limit: 50,
+          ...filters
+        }
+      });
+
+      if (response.data && response.data.records && response.data.records.length > 0) {
+        return response.data.records.map(record => ({
+          cropName: queryParams.commodity || record.commodity,
+          marketName: record.market,
+          state: record.state,
+          district: record.district,
+          minPrice: parseFloat(record.min_price),
+          maxPrice: parseFloat(record.max_price),
+          avgPrice: parseFloat(record.modal_price) || ((parseFloat(record.min_price) + parseFloat(record.max_price)) / 2),
+          priceDate: new Date(record.arrival_date),
+          source: 'agmarknet-live'
+        }));
+      }
+
+      // If we got 0 records, and we didn't specifically ask for a date, go back 1 day
+      currentDate.setDate(currentDate.getDate() - 1);
+      
+    } catch (error) {
+      console.error("❌ Error fetching live data from data.gov.in:", error.message);
+      // If the API crashes/timeouts, don't keep looping. Just fallback to DB immediately.
+      return null;
+    }
+  }
+
+  return []; // Return empty array if we checked all past 7 days and got nothing
 };

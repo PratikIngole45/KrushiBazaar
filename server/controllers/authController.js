@@ -26,7 +26,7 @@ const generateKrushiId = (role) => {
 // @route   POST /api/auth/register
 // @access  Public
 const registerUser = asyncHandler(async (req, res) => {
-  const { mobileNumber, email, password, role, name, state, district, taluka, village, companyName, buyerType } = req.body;
+  const { mobileNumber, email, password, role, name, state, district, taluka, village, companyName, buyerType, businessAddress, pinCode, tradeLicenseNo, gstNumber, societyType, establishmentYear, designation } = req.body;
 
   if (role === 'admin') {
     res.status(403);
@@ -67,16 +67,23 @@ const registerUser = asyncHandler(async (req, res) => {
   // Create base user
   const user = await User.create({
     name,
+    companyName,
     krushiId,
     registrationDetails: {
       societyRegNo: req.body.societyRegNo,
-      gstNumber: req.body.gstNumber,
-      industryType: req.body.industryType
+      gstNumber: gstNumber || req.body.gstNumber,
+      tradeLicenseNo: tradeLicenseNo,
+      industryType: req.body.industryType,
+      societyType,
+      establishmentYear,
+      designation
     },
     state,
     district,
     taluka,
     village,
+    businessAddress,
+    pinCode,
     mobileNumber,
     email,
     password,
@@ -100,7 +107,15 @@ const registerUser = asyncHandler(async (req, res) => {
           fullName: name,
           companyName,
           buyerType: buyerType || 'Trader',
-          address: { state, district, taluka }
+          gstNumber: gstNumber || req.body.gstNumber,
+          businessLicense: tradeLicenseNo,
+          address: { 
+            state, 
+            district, 
+            taluka,
+            fullAddress: businessAddress,
+            pincode: pinCode
+          }
         });
       }
     } catch (profileError) {
@@ -184,10 +199,20 @@ const loginUser = asyncHandler(async (req, res) => {
       email: validUser.email,
       role: validUser.role,
       name: name,
+      companyName: validUser.companyName || profileData?.companyName || '',
+      businessAddress: validUser.businessAddress || profileData?.address?.fullAddress || '',
+      pinCode: validUser.pinCode || profileData?.address?.pincode || '',
+      gstNumber: validUser.registrationDetails?.gstNumber || profileData?.gstNumber || '',
+      tradeLicenseNo: validUser.registrationDetails?.tradeLicenseNo || profileData?.businessLicense || '',
+      societyRegNo: validUser.registrationDetails?.societyRegNo || '',
+      societyType: validUser.registrationDetails?.societyType || '',
+      establishmentYear: validUser.registrationDetails?.establishmentYear || '',
+      designation: validUser.registrationDetails?.designation || '',
       state: validUser.state || profileData?.address?.state || '',
       district: validUser.district || profileData?.address?.district || '',
       taluka: validUser.taluka || profileData?.address?.taluka || '',
       village: validUser.village || profileData?.address?.village || '',
+      profileImage: validUser.profileImage || '',
       preferences: validUser.preferences,
       profileId: profileData ? profileData._id : null,
       token: generateToken(validUser._id),
@@ -453,6 +478,25 @@ const updateProfile = asyncHandler(async (req, res) => {
     user.district = req.body.district || user.district;
     user.taluka = req.body.taluka || user.taluka;
     user.village = req.body.village || user.village;
+    user.businessAddress = req.body.businessAddress || user.businessAddress;
+    user.pinCode = req.body.pinCode || user.pinCode;
+    
+    if (req.body.profileImage) {
+      user.profileImage = req.body.profileImage;
+    }
+
+    if (!user.companyName && req.body.companyName) user.companyName = req.body.companyName;
+    
+    if (!user.registrationDetails) user.registrationDetails = {};
+    if (!user.registrationDetails.gstNumber && req.body.gstNumber) user.registrationDetails.gstNumber = req.body.gstNumber;
+    if (!user.registrationDetails.tradeLicenseNo && req.body.tradeLicenseNo) user.registrationDetails.tradeLicenseNo = req.body.tradeLicenseNo;
+    if (!user.registrationDetails.societyRegNo && req.body.societyRegNo) user.registrationDetails.societyRegNo = req.body.societyRegNo;
+    if (!user.registrationDetails.societyType && req.body.societyType) user.registrationDetails.societyType = req.body.societyType;
+    if (!user.registrationDetails.establishmentYear && req.body.establishmentYear) user.registrationDetails.establishmentYear = req.body.establishmentYear;
+    
+    // Always allow designation update or lock it once set? The user didn't explicitly say to lock designation. So we allow editing if they send it. Wait, the user said: "and their make lock on company name, registration no/ license no, email, agricultural type, year of registration, and other are editable." So designation is editable.
+    if (req.body.designation) user.registrationDetails.designation = req.body.designation;
+
     
     // Explicitly ignore email, role, krushiId changes
     
@@ -461,6 +505,7 @@ const updateProfile = asyncHandler(async (req, res) => {
     res.json({
       _id: updatedUser._id,
       name: updatedUser.name,
+      companyName: updatedUser.companyName,
       email: updatedUser.email,
       mobileNumber: updatedUser.mobileNumber,
       role: updatedUser.role,
@@ -469,6 +514,15 @@ const updateProfile = asyncHandler(async (req, res) => {
       district: updatedUser.district,
       taluka: updatedUser.taluka,
       village: updatedUser.village,
+      businessAddress: updatedUser.businessAddress,
+      pinCode: updatedUser.pinCode,
+      gstNumber: updatedUser.registrationDetails?.gstNumber || '',
+      tradeLicenseNo: updatedUser.registrationDetails?.tradeLicenseNo || '',
+      societyRegNo: updatedUser.registrationDetails?.societyRegNo || '',
+      societyType: updatedUser.registrationDetails?.societyType || '',
+      establishmentYear: updatedUser.registrationDetails?.establishmentYear || '',
+      designation: updatedUser.registrationDetails?.designation || '',
+      profileImage: updatedUser.profileImage || '',
       preferences: updatedUser.preferences,
       token: req.headers.authorization.split(' ')[1]
     });

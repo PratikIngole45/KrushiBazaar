@@ -36,10 +36,10 @@ export const placeOrder = asyncHandler(async (req, res) => {
 
   // Fetch populated order for emitting
   const populatedOrder = await Order.findById(order._id)
-    .populate('buyerId', 'fullName contactNumber companyName')
+    .populate('buyerId', 'name mobileNumber')
     .populate({
       path: 'cropListingId',
-      populate: { path: 'farmerId', select: 'fullName contactNumber' }
+      populate: { path: 'farmerId', select: 'fullName' }
     });
 
   // Emit to society and buyer
@@ -56,10 +56,10 @@ export const placeOrder = asyncHandler(async (req, res) => {
 // @access  Private/Society
 export const getSocietyOrders = asyncHandler(async (req, res) => {
   const orders = await Order.find({ societyId: req.user._id })
-    .populate('buyerId', 'fullName contactNumber companyName')
+    .populate('buyerId', 'name mobileNumber')
     .populate({
       path: 'cropListingId',
-      populate: { path: 'farmerId', select: 'fullName contactNumber' }
+      populate: { path: 'farmerId', select: 'fullName' }
     })
     .sort({ createdAt: -1 });
   res.json(orders);
@@ -70,10 +70,10 @@ export const getSocietyOrders = asyncHandler(async (req, res) => {
 // @access  Private/Buyer
 export const getBuyerOrders = asyncHandler(async (req, res) => {
   const orders = await Order.find({ buyerId: req.user._id })
-    .populate('societyId', 'fullName contactNumber companyName')
+    .populate('societyId', 'name mobileNumber')
     .populate({
       path: 'cropListingId',
-      populate: { path: 'farmerId', select: 'fullName contactNumber' }
+      populate: { path: 'farmerId', select: 'fullName' }
     })
     .sort({ createdAt: -1 });
   res.json(orders);
@@ -97,10 +97,10 @@ export const updateOrderStatus = asyncHandler(async (req, res) => {
   
   // Fetch populated order for emitting
   const populatedOrder = await Order.findById(order._id)
-    .populate('buyerId', 'fullName contactNumber companyName')
+    .populate('buyerId', 'name mobileNumber')
     .populate({
       path: 'cropListingId',
-      populate: { path: 'farmerId', select: 'fullName contactNumber' }
+      populate: { path: 'farmerId', select: 'fullName' }
     });
 
   // Emit updates
@@ -148,10 +148,10 @@ export const processPayment = asyncHandler(async (req, res) => {
 
   // Fetch populated order for emitting
   const populatedOrder = await Order.findById(order._id)
-    .populate('buyerId', 'fullName contactNumber companyName')
+    .populate('buyerId', 'name mobileNumber')
     .populate({
       path: 'cropListingId',
-      populate: { path: 'farmerId', select: 'fullName contactNumber' }
+      populate: { path: 'farmerId', select: 'fullName' }
     });
 
   // Emit updates

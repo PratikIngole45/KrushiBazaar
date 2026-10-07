@@ -25,16 +25,25 @@ export default function SocietyDashboard() {
 
   // Modals
   const [inspectModal, setInspectModal] = useState(null);
-  const [inspectForm, setInspectForm] = useState({ size: '', color: '', freshness: '', damage: '', impurities: '', remarks: '' });
+  const [inspectForm, setInspectForm] = useState({ 
+    inspectionId: '', procurementId: '', inspectorName: '', inspectionDate: '', inspectionLocation: '',
+    receivedQty: '', acceptedQty: '', rejectedQty: '',
+    moisture: '', impurities: '', physicalDamage: '', pestDamage: '', condition: 'Good', remarks: '',
+    cropSpecificParams: {}
+  });
   
-  const [gradeModal, setGradeModal] = useState(null);
-  const [gradeForm, setGradeForm] = useState({ qualityGrade: 'A' });
-
-  const [offerModal, setOfferModal] = useState(null);
-  const [offerForm, setOfferForm] = useState({ expectedPrice: '' });
+  const [gradeAndPriceModal, setGradeAndPriceModal] = useState(null);
+  const [gradeAndPriceForm, setGradeAndPriceForm] = useState({ qualityGrade: 'A', expectedPrice: 4000, priceBreakdown: null });
+  const [calculatingPrice, setCalculatingPrice] = useState(false);
+  const [showFullInspection, setShowFullInspection] = useState(false);
 
   const [packageStoreModal, setPackageStoreModal] = useState(null);
-  const [packageStoreForm, setPackageStoreForm] = useState({ packageId: '', batchNumber: '', weight: '', unit: 'Kg', rack: '', shelf: '' });
+  const [packageStoreForm, setPackageStoreForm] = useState({ packageId: '', batchNumber: '', weight: '', unit: 'Kg', rack: '', shelf: '', address: '' });
+  
+  const [transportModal, setTransportModal] = useState(null);
+  const [transportForm, setTransportForm] = useState({ partnerName: '', vehicleNumber: '', driverName: '', driverContact: '', estimatedDelivery: '' });
+  
+  const [printLabelModal, setPrintLabelModal] = useState(null);
   
   const [transportSubTab, setTransportSubTab] = useState('assign');
 
@@ -150,69 +159,111 @@ export default function SocietyDashboard() {
     setInspectModal(null);
   };
 
-  const submitGrade = async (e) => {
-    e.preventDefault();
-    await handleAction(gradeModal._id, 'grade', gradeForm);
-    setGradeModal(null);
+  const getCropSpecificParams = (cropCategory) => {
+    switch (cropCategory?.toLowerCase()) {
+      case 'oilseeds': return { oilContent: '' };
+      case 'cereals': return { grainSize: '', brokenGrains: '' };
+      case 'pulses': return { splitGrains: '' };
+      case 'vegetables': return { size: '', freshness: '', ripeness: '' };
+      case 'fruits': return { size: '', sweetnessBrix: '', ripeness: '' };
+      case 'fiber': return { stapleLength: '', fiberStrength: '' };
+      case 'spices': return { essentialOilContent: '', colorIntensity: '' };
+      default: return {};
+    }
   };
 
-  const [calculatingPrice, setCalculatingPrice] = useState(false);
+  const openInspectModal = (listing) => {
+    setInspectModal(listing);
+    setInspectForm({
+      inspectionId: 'INS-' + Math.floor(100000 + Math.random() * 900000),
+      procurementId: 'PROC-' + Math.floor(100000 + Math.random() * 900000),
+      inspectorName: '',
+      inspectionDate: new Date().toISOString().split('T')[0],
+      inspectionLocation: user?.businessAddress || '',
+      receivedQty: listing.quantity || '',
+      acceptedQty: '',
+      rejectedQty: '',
+      moisture: '', impurities: '', physicalDamage: '', pestDamage: '', condition: '', remarks: '',
+      cropSpecificParams: getCropSpecificParams(listing.cropCategory)
+    });
+  };
 
-  const openOfferModal = async (listing) => {
+  const openGradeAndPriceModal = async (listing) => {
+    setGradeAndPriceModal(listing);
     setCalculatingPrice(true);
-    // Show modal immediately with loading state
-    setOfferModal({ ...listing, priceBreakdown: null });
     
+    // Auto-calculate recommended grade based on inspection details
+    let recommendedGrade = 'A'; // Default
+    if (listing.inspectionDetails) {
+      const physicalDamage = parseFloat(listing.inspectionDetails.physicalDamage || 0);
+      const pestDamage = parseFloat(listing.inspectionDetails.pestDamage || 0);
+      const impurities = parseFloat(listing.inspectionDetails.impurities || 0);
+      const moisture = parseFloat(listing.inspectionDetails.moisture || 0);
+      const condition = listing.inspectionDetails.condition || 'Good';
+      
+      const totalIssues = physicalDamage + pestDamage + impurities;
+      
+      if (totalIssues === 0 && condition === 'Good' && moisture <= 12) recommendedGrade = 'Premium';
+      else if (totalIssues <= 5 && (condition === 'Good' || condition === 'Average')) recommendedGrade = 'A';
+      else if (totalIssues <= 15) recommendedGrade = 'B';
+      else if (totalIssues <= 30) recommendedGrade = 'C';
+      else recommendedGrade = 'Rejected';
+    }
+
+    setGradeAndPriceForm({ qualityGrade: recommendedGrade, expectedPrice: 4000, priceBreakdown: null });
+    await calculatePriceForGrade(listing, recommendedGrade);
+  };
+
+  const calculatePriceForGrade = async (listing, gradeToUse) => {
+    setCalculatingPrice(true);
     try {
       const token = user?.token;
-      // Fetch live market price
-      // Fetch live market price with location cascading
       const { data } = await axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/market-prices?crop=${encodeURIComponent(listing.cropName)}&state=${encodeURIComponent(listing.pickupLocation?.state || 'Maharashtra')}&district=${encodeURIComponent(listing.pickupLocation?.district || '')}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       
-      let baseRate = 4000; // Fallback
-      let governmentMinPrice = 3800; // Fallback floor
+      let baseRate = 4000;
+      let governmentMinPrice = 3800;
       if (data && data.length > 0) {
         baseRate = data[0].avgPrice || data[0].maxPrice || 4000;
         governmentMinPrice = data[0].minPrice || 3800;
       }
 
-      // Calculate Premium based on Grade
       let gradeMultiplier = 1;
       let gradeText = "No Premium";
-      if (listing.qualityGrade === 'Premium') { gradeMultiplier = 1.10; gradeText = "+10% (Premium Grade)"; }
-      else if (listing.qualityGrade === 'A') { gradeMultiplier = 1.05; gradeText = "+5% (Grade A)"; }
-      else if (listing.qualityGrade === 'B') { gradeMultiplier = 0.95; gradeText = "-5% (Grade B)"; }
-      else if (listing.qualityGrade === 'C') { gradeMultiplier = 0.85; gradeText = "-15% (Grade C)"; }
+      if (gradeToUse === 'Premium') { gradeMultiplier = 1.10; gradeText = "+10% (Premium Grade)"; }
+      else if (gradeToUse === 'A') { gradeMultiplier = 1.05; gradeText = "+5% (Grade A)"; }
+      else if (gradeToUse === 'B') { gradeMultiplier = 0.95; gradeText = "-5% (Grade B)"; }
+      else if (gradeToUse === 'C') { gradeMultiplier = 0.85; gradeText = "-15% (Grade C)"; }
+      else if (gradeToUse === 'Rejected') { gradeMultiplier = 0; gradeText = "-100% (Rejected)"; }
 
-      // Calculate Demand Adjustment (Simulated -2% to +2%)
       const demandPercent = Math.floor(Math.random() * 5) - 2;
       const demandMultiplier = 1 + (demandPercent / 100);
       const demandText = demandPercent >= 0 ? `+${demandPercent}% (High Demand)` : `${demandPercent}% (Low Demand)`;
 
-      // Quality Deduction based on damage/impurities from inspection
       let qualityDeductionAmount = 0;
       let qualityDeductionText = "No Deductions";
-      const damage = parseFloat(listing.inspectionDetails?.damage || 0);
+      const physicalDamage = parseFloat(listing.inspectionDetails?.physicalDamage || 0);
+      const pestDamage = parseFloat(listing.inspectionDetails?.pestDamage || 0);
       const impurities = parseFloat(listing.inspectionDetails?.impurities || 0);
-      const totalIssues = damage + impurities;
+      const totalIssues = physicalDamage + pestDamage + impurities;
       
       if (totalIssues > 5) {
-        // Deduct 2% for every 1% issue above 5% threshold
         const penaltyPercent = (totalIssues - 5) * 2;
         qualityDeductionAmount = Math.round(baseRate * (penaltyPercent / 100));
         qualityDeductionText = `-₹${qualityDeductionAmount} (High impurities/damage)`;
       }
 
-      // Final calculation
       let calculatedPrice = Math.round((baseRate * gradeMultiplier * demandMultiplier) - qualityDeductionAmount);
-      let justification = `Based on your crop's Grade ${listing.qualityGrade} and our inspection.`;
+      let justification = `Based on your crop's Grade ${gradeToUse} and our inspection.`;
       
-      // Enforce Government MSP / Minimum Price Floor (Do not use Farmer's minimum)
-      if (calculatedPrice < governmentMinPrice) {
+      if (calculatedPrice < governmentMinPrice && gradeToUse !== 'Rejected') {
         calculatedPrice = governmentMinPrice;
         justification = `Your calculated price was lower due to quality deductions, but we boosted the offer to match the Government MSP (Hamibhav) of ₹${governmentMinPrice}/q to protect you.`;
+      }
+      
+      if (gradeToUse === 'Rejected') {
+        calculatedPrice = 0;
       }
       
       const priceBreakdown = {
@@ -224,16 +275,34 @@ export default function SocietyDashboard() {
         justificationText: justification
       };
 
-      setOfferModal({ ...listing, priceBreakdown });
-      setOfferForm({ expectedPrice: calculatedPrice, priceBreakdown });
-
+      setGradeAndPriceForm(prev => ({ ...prev, expectedPrice: calculatedPrice, priceBreakdown }));
     } catch (err) {
       console.error('Failed to calculate smart price:', err);
-      // Fallback
-      setOfferModal({ ...listing, priceBreakdown: { finalSuggestedPrice: 4000 } });
-      setOfferForm({ expectedPrice: 4000, priceBreakdown: { finalSuggestedPrice: 4000 } });
+      setGradeAndPriceForm(prev => ({ ...prev, expectedPrice: 4000, priceBreakdown: { finalSuggestedPrice: 4000 } }));
     } finally {
       setCalculatingPrice(false);
+    }
+  };
+
+  const handleGradeChange = (e) => {
+    const newGrade = e.target.value;
+    setGradeAndPriceForm(prev => ({ ...prev, qualityGrade: newGrade }));
+    calculatePriceForGrade(gradeAndPriceModal, newGrade);
+  };
+
+  const submitGradeAndPrice = async (e) => {
+    e.preventDefault();
+    try {
+      await handleAction(gradeAndPriceModal._id, 'grade', { qualityGrade: gradeAndPriceForm.qualityGrade });
+      
+      if (gradeAndPriceForm.qualityGrade !== 'Rejected') {
+        await handleAction(gradeAndPriceModal._id, 'send-offer', { expectedPrice: gradeAndPriceForm.expectedPrice, priceBreakdown: gradeAndPriceForm.priceBreakdown });
+      }
+      
+      setGradeAndPriceModal(null);
+      setShowFullInspection(false);
+    } catch (err) {
+      alert(`Error assigning grade/price: ${err.response?.data?.message || err.message}`);
     }
   };
 
@@ -241,6 +310,26 @@ export default function SocietyDashboard() {
     e.preventDefault();
     await handleAction(offerModal._id, 'send-offer', offerForm);
     setOfferModal(null);
+  };
+
+  const openPackageStoreModal = (listing) => {
+    // Generate automatic IDs
+    const autoPkgId = `PKG-${Math.floor(10000 + Math.random() * 90000)}`;
+    const autoBatch = `BCH-${new Date().toISOString().split('T')[0].replace(/-/g, '')}`;
+    
+    // Default to exact original quantity
+    const finalWeight = listing.quantity || '';
+
+    setPackageStoreModal(listing);
+    setPackageStoreForm({ 
+      packageId: autoPkgId, 
+      batchNumber: autoBatch, 
+      weight: finalWeight, 
+      unit: listing.unit || 'Kg', 
+      rack: '', 
+      shelf: '',
+      address: user?.registrationDetails?.societyRegNo ? `${user.village || ''} ${user.taluka || ''} ${user.district || ''}`.trim() : '' // Default to society head office
+    });
   };
 
   const submitPackageStore = async (e) => {
@@ -251,11 +340,38 @@ export default function SocietyDashboard() {
       weight: packageStoreForm.weight,
       unit: packageStoreForm.unit,
       warehouseLocation: {
+        address: packageStoreForm.address,
         rack: packageStoreForm.rack,
         shelf: packageStoreForm.shelf
       }
     });
     setPackageStoreModal(null);
+  };
+
+  const openTransportModal = (order) => {
+    setTransportModal(order);
+    setTransportForm({
+      partnerName: '',
+      vehicleNumber: '',
+      driverName: '',
+      driverContact: '',
+      // Default to 2 days from now
+      estimatedDelivery: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
+    });
+  };
+
+  const submitTransport = async (e) => {
+    e.preventDefault();
+    await handleOrderAction(transportModal._id, 'status', { 
+      status: 'transport_assigned', 
+      transportationDetails: { 
+        partnerName: transportForm.partnerName,
+        vehicleNumber: transportForm.vehicleNumber,
+        driverContact: transportForm.driverName ? `${transportForm.driverName} (${transportForm.driverContact})` : transportForm.driverContact,
+        estimatedDelivery: transportForm.estimatedDelivery
+      } 
+    });
+    setTransportModal(null);
   };
 
   const tabs = [
@@ -333,28 +449,27 @@ export default function SocietyDashboard() {
           <span className="status-waiting" style={{ fontSize: '0.8rem' }}>⏳ Waiting Delivery</span>
         )}
         {listing.status === 'farmer_delivered' && (
-          <button className="btn btn-primary btn-sm" onClick={() => setInspectModal(listing)}>Inspect</button>
+          <button className="btn btn-primary btn-sm" onClick={() => openInspectModal(listing)}>Inspect</button>
         )}
-        {listing.status === 'inspected' && (
-          <button className="btn btn-primary btn-sm" onClick={() => setGradeModal(listing)}>Grade</button>
-        )}
-        {(listing.status === 'graded' || listing.status === 'farmer_rejected_price') && (
-          <button className="btn btn-primary btn-sm" onClick={() => openOfferModal(listing)}>Smart Price</button>
+        {['inspected', 'graded', 'farmer_rejected_price'].includes(listing.status) && (
+          <button className="btn btn-primary btn-sm" onClick={() => openGradeAndPriceModal(listing)}>Grade & Price</button>
         )}
         {listing.status === 'price_offered' && (
           <span className="status-waiting" style={{ fontSize: '0.8rem' }}>⏳ Waiting Accept</span>
         )}
-        {listing.status === 'farmer_rejected_price' && (
-          <span className="status-rejected" style={{ fontSize: '0.8rem', marginRight: '10px' }}>❌ Rejected</span>
-        )}
         {listing.status === 'farmer_accepted_price' && activeTab === 'package' && (
-          <button className="btn btn-primary btn-sm" onClick={() => setPackageStoreModal(listing)}>Package & Store</button>
+          <button className="btn btn-primary btn-sm" onClick={() => openPackageStoreModal(listing)}>Package & Store</button>
         )}
         {listing.status === 'in_warehouse' && activeTab === 'market' && (
           <button className="btn btn-primary btn-sm" onClick={() => handleAction(listing._id, 'publish')}>Publish</button>
         )}
         {listing.status === 'in_warehouse' && activeTab === 'package' && (
-          <span className="status-success" style={{ fontSize: '0.8rem' }}>✅ Stored ({listing.warehouseLocation?.rack}-{listing.warehouseLocation?.shelf})</span>
+          <>
+            <span className="status-success" style={{ fontSize: '0.8rem' }}>✅ Stored</span>
+            <button className="btn btn-outline btn-sm" style={{ borderColor: 'var(--text-primary)', color: 'var(--text-primary)', whiteSpace: 'nowrap' }} onClick={() => setPrintLabelModal(listing)}>
+              🖨️ Print
+            </button>
+          </>
         )}
         {listing.status === 'published' && (
           <span className="status-success" style={{ fontSize: '0.8rem' }}>✅ Live</span>
@@ -369,7 +484,7 @@ export default function SocietyDashboard() {
       
       <div className="listing-row-info">
         <h4>Order: {order.cropListingId?.cropName}</h4>
-        <p>🏢 Buyer: {order.buyerId?.fullName}</p>
+        <p>🏢 Buyer: {order.buyerId?.name || order.buyerId?.fullName || 'Buyer'}</p>
       </div>
 
       <div className="listing-row-price">
@@ -400,10 +515,7 @@ export default function SocietyDashboard() {
           </>
         )}
         {order.status === 'society_accepted' && activeTab === 'transport' && (
-          <button className="btn btn-primary btn-sm" onClick={() => {
-            const partner = prompt('Enter Transport Partner Name:');
-            if (partner) handleOrderAction(order._id, 'status', { status: 'transport_assigned', transportationDetails: { partnerName: partner } });
-          }}>Assign Transport</button>
+          <button className="btn btn-primary btn-sm" onClick={() => openTransportModal(order)}>Assign Transport</button>
         )}
         {order.status === 'transport_assigned' && activeTab === 'transport' && (
           <button className="btn btn-primary btn-sm" onClick={() => handleOrderAction(order._id, 'status', { status: 'in_transit' })}>Dispatch</button>
@@ -694,46 +806,30 @@ export default function SocietyDashboard() {
                             className={`tab ${gradeSubTab === 'grading' ? 'active' : ''}`}
                             onClick={() => setGradeSubTab('grading')}
                           >
-                            🔍 Needs Grading ({currentListings.filter(l => l.status === 'inspected').length})
-                          </button>
-                          <button
-                            className={`tab ${gradeSubTab === 'pricing' ? 'active' : ''}`}
-                            onClick={() => setGradeSubTab('pricing')}
-                          >
-                            💰 Needs Pricing ({currentListings.filter(l => l.status === 'graded').length})
+                            ⭐ Needs Grading & Pricing ({currentListings.filter(l => ['inspected', 'graded', 'farmer_rejected_price'].includes(l.status)).length})
                           </button>
                           <button
                             className={`tab ${gradeSubTab === 'waiting' ? 'active' : ''}`}
                             onClick={() => setGradeSubTab('waiting')}
                           >
-                            ⏳ Waiting Status ({currentListings.filter(l => ['price_offered', 'farmer_rejected_price', 'farmer_accepted_price'].includes(l.status)).length})
+                            ⏳ Waiting Status ({currentListings.filter(l => ['price_offered', 'farmer_accepted_price'].includes(l.status)).length})
                           </button>
                         </div>
                         
                         <div className="listings-list">
                           {gradeSubTab === 'grading' && (
-                            currentListings.filter(l => l.status === 'inspected').length > 0 ? (
-                              currentListings.filter(l => l.status === 'inspected').map(renderListingRow)
+                            currentListings.filter(l => ['inspected', 'graded', 'farmer_rejected_price'].includes(l.status)).length > 0 ? (
+                              currentListings.filter(l => ['inspected', 'graded', 'farmer_rejected_price'].includes(l.status)).map(renderListingRow)
                             ) : (
                               <div style={{ textAlign: 'center', padding: '40px', color: '#666', background: '#fff', borderRadius: '12px', border: '1px solid #eee' }}>
-                                <span style={{ fontSize: '2rem' }}>🔍</span>
-                                <p style={{ marginTop: '10px' }}>No crops waiting for grading.</p>
-                              </div>
-                            )
-                          )}
-                          {gradeSubTab === 'pricing' && (
-                            currentListings.filter(l => l.status === 'graded').length > 0 ? (
-                              currentListings.filter(l => l.status === 'graded').map(renderListingRow)
-                            ) : (
-                              <div style={{ textAlign: 'center', padding: '40px', color: '#666', background: '#fff', borderRadius: '12px', border: '1px solid #eee' }}>
-                                <span style={{ fontSize: '2rem' }}>💰</span>
-                                <p style={{ marginTop: '10px' }}>No crops waiting for pricing.</p>
+                                <span style={{ fontSize: '2rem' }}>⭐</span>
+                                <p style={{ marginTop: '10px' }}>No crops waiting for grading and pricing.</p>
                               </div>
                             )
                           )}
                           {gradeSubTab === 'waiting' && (
-                            currentListings.filter(l => ['price_offered', 'farmer_rejected_price', 'farmer_accepted_price'].includes(l.status)).length > 0 ? (
-                              currentListings.filter(l => ['price_offered', 'farmer_rejected_price', 'farmer_accepted_price'].includes(l.status)).map(renderListingRow)
+                            currentListings.filter(l => ['price_offered', 'farmer_accepted_price'].includes(l.status)).length > 0 ? (
+                              currentListings.filter(l => ['price_offered', 'farmer_accepted_price'].includes(l.status)).map(renderListingRow)
                             ) : (
                               <div style={{ textAlign: 'center', padding: '40px', color: '#666', background: '#fff', borderRadius: '12px', border: '1px solid #eee' }}>
                                 <span style={{ fontSize: '2rem' }}>⏳</span>
@@ -842,82 +938,321 @@ export default function SocietyDashboard() {
       {/* Inspect Modal */}
       {inspectModal && (
         <div className="society-modal-overlay" onClick={() => setInspectModal(null)}>
-          <div className="society-modal-content" onClick={e => e.stopPropagation()}>
-            <h2>Inspect Crop: {inspectModal.cropName}</h2>
-            <form onSubmit={submitInspect} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <input placeholder="Size (e.g. Medium)" required value={inspectForm.size} onChange={e => setInspectForm({...inspectForm, size: e.target.value})} className="form-control" />
-              <input placeholder="Color" required value={inspectForm.color} onChange={e => setInspectForm({...inspectForm, color: e.target.value})} className="form-control" />
-              <input placeholder="Freshness (e.g. High)" required value={inspectForm.freshness} onChange={e => setInspectForm({...inspectForm, freshness: e.target.value})} className="form-control" />
-              <input placeholder="Damage %" type="number" required value={inspectForm.damage} onChange={e => setInspectForm({...inspectForm, damage: e.target.value})} className="form-control" />
-              <input placeholder="Impurities %" type="number" required value={inspectForm.impurities} onChange={e => setInspectForm({...inspectForm, impurities: e.target.value})} className="form-control" />
-              <textarea placeholder="Remarks / Observations" value={inspectForm.remarks} onChange={e => setInspectForm({...inspectForm, remarks: e.target.value})} className="form-control" rows="2"></textarea>
-              <div className="modal-actions" style={{ marginTop: '5px' }}>
-                <button type="button" className="btn btn-outline" onClick={() => setInspectModal(null)}>Cancel</button>
-                <button type="submit" className="btn btn-primary">Complete Inspection</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Grade Modal */}
-      {gradeModal && (
-        <div className="society-modal-overlay" onClick={() => setGradeModal(null)}>
-          <div className="society-modal-content" onClick={e => e.stopPropagation()}>
-            <h2>Manual Grading</h2>
-            <form onSubmit={submitGrade} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-              <label style={{ fontWeight: '600', color: '#334155' }}>Assign Quality Grade</label>
-              <select value={gradeForm.qualityGrade} onChange={e => setGradeForm({...gradeForm, qualityGrade: e.target.value})} className="form-control" required>
-                <option value="Premium">Premium</option>
-                <option value="A">Grade A</option>
-                <option value="B">Grade B</option>
-                <option value="C">Grade C</option>
-                <option value="Rejected">Rejected</option>
-              </select>
-              <div className="modal-actions">
-                <button type="button" className="btn btn-outline" onClick={() => setGradeModal(null)}>Cancel</button>
-                <button type="submit" className="btn btn-primary">Set Grade</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Smart Price & Offer Modal */}
-      {offerModal && (
-        <div className="society-modal-overlay" onClick={() => setOfferModal(null)}>
-          <div className="society-modal-content" onClick={e => e.stopPropagation()}>
-            <h2>Smart Fair Price Recommendation</h2>
+          <div className="society-modal-content" style={{ maxWidth: '800px', maxHeight: '90vh', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
+              <h2 style={{ margin: 0 }}>Crop Inspection & Grading</h2>
+              <span className="badge badge-primary">{inspectForm.inspectionId}</span>
+            </div>
             
-            {calculatingPrice || !offerModal.priceBreakdown ? (
-              <div style={{ textAlign: 'center', padding: '2rem' }}>
-                <p>🤖 Calculating AI-driven fair price based on live market data...</p>
+            <form onSubmit={submitInspect} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              
+              {/* Context Information (Auto-generated/Read-only) */}
+              <div style={{ background: '#f8fafc', padding: '15px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                <h4 style={{ margin: '0 0 10px 0', color: '#334155' }}>Inspection Context</h4>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', fontSize: '0.9rem' }}>
+                  <div><strong>Procurement ID:</strong> {inspectForm.procurementId}</div>
+                  <div><strong>Date:</strong> {inspectForm.inspectionDate}</div>
+                  <div><strong>Crop Name:</strong> {inspectModal.cropName}</div>
+                  <div><strong>Crop Variety:</strong> {inspectModal.cropVariety || 'Standard'}</div>
+                  <div><strong>Farmer Name:</strong> {inspectModal.farmerName || inspectModal.farmerId?.name || inspectModal.farmerId?.fullName || 'Verified Farmer'}</div>
+                  <div><strong>Farmer ID:</strong> {inspectModal.farmerId?.krushiId || (typeof inspectModal.farmerId === 'string' ? inspectModal.farmerId : 'FRM-XXX')}</div>
+                  <div><strong>Society:</strong> {user?.companyName}</div>
+                  <div><strong>Society ID:</strong> {user?.krushiId}</div>
+                </div>
               </div>
-            ) : (
-              <>
-                <div className="price-insight">
-                  <h4>AI Price Calculation Breakdown</h4>
-                  <ul>
-                    <li>Assigned Grade: {offerModal.qualityGrade} ({offerModal.priceBreakdown.gradePremium})</li>
-                    <li>Live Market Rate / MSP: ₹{offerModal.priceBreakdown.baseRate}/q</li>
-                    <li>Market Trend: {offerModal.priceBreakdown.demandAdjustment}</li>
-                    {offerModal.priceBreakdown.qualityDeduction !== "No Deductions" && (
-                      <li style={{ color: 'var(--error)' }}>Processing Deductions: {offerModal.priceBreakdown.qualityDeduction}</li>
-                    )}
-                  </ul>
-                  <h3>Suggested Offer: ₹{offerModal.priceBreakdown.finalSuggestedPrice} / {offerModal.unit}</h3>
+
+              {/* Inspection Details */}
+              <div>
+                <h4 style={{ margin: '0 0 10px 0', color: '#334155', borderBottom: '1px solid #e2e8f0', paddingBottom: '5px' }}>Inspection Details</h4>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
+                  <div>
+                    <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Inspector Officer Name *</label>
+                    <input required value={inspectForm.inspectorName} onChange={e => setInspectForm({...inspectForm, inspectorName: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Inspection Location *</label>
+                    <input required value={inspectForm.inspectionLocation} onChange={e => setInspectForm({...inspectForm, inspectionLocation: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                  </div>
+                </div>
+              </div>
+
+              {/* Quantity */}
+              <div>
+                <h4 style={{ margin: '0 0 10px 0', color: '#334155', borderBottom: '1px solid #e2e8f0', paddingBottom: '5px' }}>Quantity Assessment</h4>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px' }}>
+                  <div>
+                    <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Received Qty ({inspectModal.unit})</label>
+                    <input type="number" step="0.1" required value={inspectForm.receivedQty} onChange={e => setInspectForm({...inspectForm, receivedQty: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Accepted Qty ({inspectModal.unit})</label>
+                    <input type="number" step="0.1" required value={inspectForm.acceptedQty} onChange={e => setInspectForm({...inspectForm, acceptedQty: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Rejected Qty ({inspectModal.unit})</label>
+                    <input type="number" step="0.1" required value={inspectForm.rejectedQty} onChange={e => setInspectForm({...inspectForm, rejectedQty: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                  </div>
+                </div>
+              </div>
+
+              {/* Common Quality Parameters */}
+              <div>
+                <h4 style={{ margin: '0 0 10px 0', color: '#334155', borderBottom: '1px solid #e2e8f0', paddingBottom: '5px' }}>Common Quality Parameters</h4>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
+                  <div>
+                    <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Moisture % *</label>
+                    <input type="number" step="0.1" required value={inspectForm.moisture} onChange={e => setInspectForm({...inspectForm, moisture: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Impurities / Foreign Matter % *</label>
+                    <input type="number" step="0.1" required value={inspectForm.impurities} onChange={e => setInspectForm({...inspectForm, impurities: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Physical Damage % *</label>
+                    <input type="number" step="0.1" required value={inspectForm.physicalDamage} onChange={e => setInspectForm({...inspectForm, physicalDamage: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Pest Damage % *</label>
+                    <input type="number" step="0.1" required value={inspectForm.pestDamage} onChange={e => setInspectForm({...inspectForm, pestDamage: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                  </div>
+                  <div style={{ gridColumn: 'span 2' }}>
+                    <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Overall Condition *</label>
+                    <select required value={inspectForm.condition} onChange={e => setInspectForm({...inspectForm, condition: e.target.value})} className="form-control" style={{ marginTop: '4px' }}>
+                      <option value="" disabled>Select condition...</option>
+                      <option value="Good">Good</option>
+                      <option value="Average">Average</option>
+                      <option value="Poor">Poor</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Crop-Specific Quality Parameters */}
+              {Object.keys(inspectForm.cropSpecificParams).length > 0 && (
+                <div>
+                  <h4 style={{ margin: '0 0 10px 0', color: '#334155', borderBottom: '1px solid #e2e8f0', paddingBottom: '5px' }}>{inspectModal.cropCategory} Specific Parameters</h4>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
+                    {Object.keys(inspectForm.cropSpecificParams).map(param => {
+                      const getPlaceholder = (p) => {
+                        const map = { grainSize: '(small, medium, large)', size: '(small, medium, large)', freshness: '(High, Medium, Low)', ripeness: '(Ripe, Unripe)', stapleLength: 'e.g. 28mm', brokenGrains: '%', splitGrains: '%', oilContent: '%', essentialOilContent: '%', sweetnessBrix: 'Brix°', fiberStrength: 'g/tex' };
+                        return map[p] || '';
+                      };
+                      return (
+                        <div key={param}>
+                          <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b', textTransform: 'capitalize' }}>
+                            {param.replace(/([A-Z])/g, ' $1').trim()}
+                          </label>
+                          <input type="text" placeholder={getPlaceholder(param)} value={inspectForm.cropSpecificParams[param]} onChange={e => setInspectForm({
+                            ...inspectForm, 
+                            cropSpecificParams: { ...inspectForm.cropSpecificParams, [param]: e.target.value }
+                          })} className="form-control" style={{ marginTop: '4px' }} />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Images and Remarks */}
+              <div>
+                <h4 style={{ margin: '0 0 10px 0', color: '#334155', borderBottom: '1px solid #e2e8f0', paddingBottom: '5px' }}>Additional Verification</h4>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '15px' }}>
+                  <div>
+                    <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Inspection Images (Optional)</label>
+                    <input type="file" multiple accept="image/*" className="form-control" style={{ marginTop: '4px', padding: '8px' }} />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Inspector Remarks (Optional)</label>
+                    <textarea placeholder="Observations, reason for rejections, etc." value={inspectForm.remarks} onChange={e => setInspectForm({...inspectForm, remarks: e.target.value})} className="form-control" rows="2" style={{ marginTop: '4px' }}></textarea>
+                  </div>
+                </div>
+              </div>
+
+              <div className="modal-actions" style={{ marginTop: '10px', paddingTop: '15px', borderTop: '1px solid #e2e8f0' }}>
+                <button type="button" className="btn btn-outline" onClick={() => setInspectModal(null)}>Cancel</button>
+                <button type="submit" className="btn btn-primary btn-lg">Submit Final Inspection</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Grade and Price Modal */}
+      {gradeAndPriceModal && (
+        <div className="society-modal-overlay" onClick={() => { setGradeAndPriceModal(null); setShowFullInspection(false); }}>
+          <div className="society-modal-content no-print" style={{ maxWidth: '600px' }} onClick={e => e.stopPropagation()}>
+            <h2 style={{ marginBottom: '20px' }}>Grading & Smart Pricing Assignment</h2>
+            
+            {/* Inspection Summary */}
+            {gradeAndPriceModal.inspectionDetails && (
+              <div style={{ background: '#f8fafc', padding: '15px', borderRadius: '8px', marginBottom: '20px', border: '1px solid #e2e8f0', fontSize: '0.9rem' }}>
+                <h4 style={{ margin: '0 0 12px 0', color: '#334155', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <span>🔍</span> Inspection Summary
+                </h4>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                  <div><strong>Moisture:</strong> {gradeAndPriceModal.inspectionDetails.moisture ? `${gradeAndPriceModal.inspectionDetails.moisture}%` : 'N/A'}</div>
+                  <div><strong>Impurities:</strong> {gradeAndPriceModal.inspectionDetails.impurities ? `${gradeAndPriceModal.inspectionDetails.impurities}%` : 'N/A'}</div>
+                  <div><strong>Physical Damage:</strong> {gradeAndPriceModal.inspectionDetails.physicalDamage ? `${gradeAndPriceModal.inspectionDetails.physicalDamage}%` : 'N/A'}</div>
+                  <div><strong>Pest Damage:</strong> {gradeAndPriceModal.inspectionDetails.pestDamage ? `${gradeAndPriceModal.inspectionDetails.pestDamage}%` : 'N/A'}</div>
+                  <div style={{ gridColumn: 'span 2' }}><strong>Condition:</strong> {gradeAndPriceModal.inspectionDetails.condition || 'N/A'}</div>
+                </div>
+                {gradeAndPriceModal.inspectionDetails.remarks && (
+                  <div style={{ marginTop: '12px', fontStyle: 'italic', color: '#64748b', borderTop: '1px dashed #cbd5e1', paddingTop: '10px' }}>
+                    "{gradeAndPriceModal.inspectionDetails.remarks}"
+                  </div>
+                )}
+                <div style={{ marginTop: '10px', display: 'flex', gap: '10px' }} className="no-print">
+                  <button type="button" className="btn btn-outline btn-sm" onClick={() => setShowFullInspection(!showFullInspection)}>
+                    {showFullInspection ? 'Hide Details' : 'View Full Inspection Details'}
+                  </button>
+                  {showFullInspection && (
+                    <button type="button" className="btn btn-primary btn-sm" onClick={() => window.print()}>🖨️ Download as PDF</button>
+                  )}
                 </div>
 
-                <form onSubmit={submitOffer} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-                  <label style={{ fontWeight: '600', color: '#334155' }}>Final Procurement Offer (₹)</label>
-                  <input placeholder="Enter price to offer farmer" type="number" required value={offerForm.expectedPrice} onChange={e => setOfferForm({...offerForm, expectedPrice: e.target.value})} className="form-control" />
-                  <div className="modal-actions">
-                    <button type="button" className="btn btn-outline" onClick={() => setOfferModal(null)}>Cancel</button>
-                    <button type="submit" className="btn btn-primary">Send Offer to Farmer</button>
+                {showFullInspection && (
+                  <div className="printable-report" style={{ marginTop: '15px', paddingTop: '15px', borderTop: '1px solid #cbd5e1' }}>
+                    <h3 style={{ margin: '0 0 10px 0' }}>Official Inspection Report</h3>
+                    <p style={{ margin: '0 0 5px 0' }}><strong>Crop:</strong> {gradeAndPriceModal.cropName} ({gradeAndPriceModal.cropVariety || 'Standard'})</p>
+                    <p style={{ margin: '0 0 5px 0' }}><strong>Inspector ID:</strong> {user?.krushiId}</p>
+                    <p style={{ margin: '0 0 15px 0' }}><strong>Date:</strong> {new Date(gradeAndPriceModal.inspectionDetails.inspectedAt || Date.now()).toLocaleDateString()}</p>
+                    
+                    <h4 style={{ margin: '0 0 8px 0', borderBottom: '1px solid #e2e8f0', paddingBottom: '4px' }}>Standard Parameters</h4>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '15px' }}>
+                      <div><strong>Moisture:</strong> {gradeAndPriceModal.inspectionDetails.moisture ? `${gradeAndPriceModal.inspectionDetails.moisture}%` : 'N/A'}</div>
+                      <div><strong>Impurities:</strong> {gradeAndPriceModal.inspectionDetails.impurities ? `${gradeAndPriceModal.inspectionDetails.impurities}%` : 'N/A'}</div>
+                      <div><strong>Physical Damage:</strong> {gradeAndPriceModal.inspectionDetails.physicalDamage ? `${gradeAndPriceModal.inspectionDetails.physicalDamage}%` : 'N/A'}</div>
+                      <div><strong>Pest Damage:</strong> {gradeAndPriceModal.inspectionDetails.pestDamage ? `${gradeAndPriceModal.inspectionDetails.pestDamage}%` : 'N/A'}</div>
+                      <div style={{ gridColumn: 'span 2' }}><strong>Condition:</strong> {gradeAndPriceModal.inspectionDetails.condition || 'N/A'}</div>
+                    </div>
+                    
+                    <h4 style={{ margin: '0 0 8px 0', borderBottom: '1px solid #e2e8f0', paddingBottom: '4px' }}>Desk & Logistics Data</h4>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '15px' }}>
+                      <div><strong>Inspection ID:</strong> {gradeAndPriceModal.inspectionDetails.inspectionId || 'N/A'}</div>
+                      <div><strong>Procurement ID:</strong> {gradeAndPriceModal.inspectionDetails.procurementId || 'N/A'}</div>
+                      <div><strong>Inspector Name:</strong> {gradeAndPriceModal.inspectionDetails.inspectorName || 'N/A'}</div>
+                      <div><strong>Inspection Location:</strong> {gradeAndPriceModal.inspectionDetails.inspectionLocation || 'N/A'}</div>
+                      <div><strong>Received Qty:</strong> {gradeAndPriceModal.inspectionDetails.receivedQty || 'N/A'} {gradeAndPriceModal.unit}</div>
+                      <div><strong>Accepted Qty:</strong> {gradeAndPriceModal.inspectionDetails.acceptedQty || 'N/A'} {gradeAndPriceModal.unit}</div>
+                      <div><strong>Rejected Qty:</strong> {gradeAndPriceModal.inspectionDetails.rejectedQty || 'N/A'} {gradeAndPriceModal.unit}</div>
+                    </div>
+
+                    {gradeAndPriceModal.inspectionDetails.cropSpecificParams && Object.keys(gradeAndPriceModal.inspectionDetails.cropSpecificParams).length > 0 && (
+                      <>
+                        <h4 style={{ margin: '0 0 8px 0', borderBottom: '1px solid #e2e8f0', paddingBottom: '4px' }}>Crop-Specific Parameters</h4>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '15px' }}>
+                          {Object.entries(gradeAndPriceModal.inspectionDetails.cropSpecificParams).map(([key, val]) => (
+                            <div key={key}>
+                              <strong>{key.replace(/([A-Z])/g, ' $1').trim().replace(/^\w/, c => c.toUpperCase())}:</strong> {val || 'N/A'}
+                            </div>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                    
+                    {gradeAndPriceModal.inspectionDetails.remarks && (
+                      <div style={{ fontStyle: 'italic', color: '#64748b' }}>
+                        <strong>Remarks:</strong> {gradeAndPriceModal.inspectionDetails.remarks}
+                      </div>
+                    )}
                   </div>
-                </form>
-              </>
+                )}
+              </div>
             )}
+
+            <form onSubmit={submitGradeAndPrice} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              <div>
+                <label style={{ fontSize: '0.9rem', fontWeight: 600, color: '#334155', display: 'block', marginBottom: '8px' }}>
+                  Step 1: Assign Quality Grade <span style={{ color: '#94a3b8', fontSize: '0.8rem', fontWeight: 400 }}>(Auto-suggested based on inspection)</span>
+                </label>
+                <select 
+                  value={gradeAndPriceForm.qualityGrade} 
+                  onChange={handleGradeChange} 
+                  className="form-control" 
+                  style={{ padding: '10px', fontSize: '1rem', borderColor: 'var(--primary)' }}
+                >
+                  <option value="Premium">Premium Grade</option>
+                  <option value="A">Grade A</option>
+                  <option value="B">Grade B</option>
+                  <option value="C">Grade C</option>
+                  <option value="Rejected">Rejected</option>
+                </select>
+              </div>
+
+              {calculatingPrice ? (
+                <div style={{ textAlign: 'center', padding: '30px', background: '#f0fdf4', borderRadius: '12px', border: '1px solid #bbf7d0' }}>
+                  <div className="spinner" style={{ margin: '0 auto 10px auto' }}></div>
+                  <div style={{ color: '#166534', fontWeight: 'bold' }}>AI is calculating fair price...</div>
+                  <div style={{ fontSize: '0.8rem', color: '#15803d', marginTop: '5px' }}>Analyzing live market rates, grades, and quality parameters</div>
+                </div>
+              ) : gradeAndPriceForm.qualityGrade === 'Rejected' ? (
+                <div style={{ background: '#fef2f2', border: '1px solid #fecaca', padding: '15px', borderRadius: '12px' }}>
+                  <h4 style={{ color: '#b91c1c', margin: '0 0 10px 0' }}>Crop Rejected</h4>
+                  <p style={{ margin: 0, fontSize: '0.9rem', color: '#7f1d1d' }}>You have selected to reject this crop. No price will be offered. The farmer will be notified.</p>
+                </div>
+              ) : (
+                <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', padding: '20px', borderRadius: '12px' }}>
+                  <h4 style={{ color: '#166534', margin: '0 0 15px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span>✨</span> AI Price Calculation Breakdown
+                  </h4>
+                  
+                  {gradeAndPriceForm.priceBreakdown && (
+                    <div style={{ fontSize: '0.9rem', color: '#15803d', display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '15px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span>Live Market Rate / MSP:</span>
+                        <strong>₹{gradeAndPriceForm.priceBreakdown.baseRate}/q</strong>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span>Grade Premium:</span>
+                        <strong>{gradeAndPriceForm.priceBreakdown.gradePremium}</strong>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span>Quality Deductions:</span>
+                        <strong>{gradeAndPriceForm.priceBreakdown.qualityDeduction}</strong>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span>Market Trend:</span>
+                        <strong>{gradeAndPriceForm.priceBreakdown.demandAdjustment}</strong>
+                      </div>
+                      
+                      <div style={{ margin: '10px 0', borderTop: '1px dashed #86efac' }}></div>
+                      
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.2rem', fontWeight: 'bold' }}>
+                        <span>Suggested Offer:</span>
+                        <span>₹{gradeAndPriceForm.priceBreakdown.finalSuggestedPrice} / Quintal</span>
+                      </div>
+                      
+                      {gradeAndPriceForm.priceBreakdown.justificationText && (
+                        <div style={{ fontSize: '0.8rem', color: '#166534', marginTop: '10px', background: '#dcfce7', padding: '8px', borderRadius: '6px' }}>
+                          💡 <strong>Justification:</strong> {gradeAndPriceForm.priceBreakdown.justificationText}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div>
+                    <label style={{ fontSize: '0.9rem', fontWeight: 600, color: '#166534', display: 'block', marginBottom: '8px' }}>
+                      Step 2: Final Procurement Offer (₹)
+                    </label>
+                    <input 
+                      type="number" 
+                      required 
+                      value={gradeAndPriceForm.expectedPrice} 
+                      onChange={e => setGradeAndPriceForm({...gradeAndPriceForm, expectedPrice: e.target.value})} 
+                      className="form-control" 
+                      style={{ padding: '12px', fontSize: '1.1rem', fontWeight: 'bold', borderColor: '#86efac' }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div className="modal-actions" style={{ marginTop: '10px' }}>
+                <button type="button" className="btn btn-outline" onClick={() => setGradeAndPriceModal(null)}>Cancel</button>
+                <button type="submit" className="btn btn-primary btn-lg" disabled={calculatingPrice}>
+                  {gradeAndPriceForm.qualityGrade === 'Rejected' ? 'Reject Crop' : 'Submit Grade & Offer to Farmer'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
@@ -927,26 +1262,164 @@ export default function SocietyDashboard() {
         <div className="society-modal-overlay" onClick={() => setPackageStoreModal(null)}>
           <div className="society-modal-content" onClick={e => e.stopPropagation()}>
             <h2>📦 Packaging & Warehouse</h2>
+            
+            <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '8px', marginBottom: '15px', border: '1px solid #e2e8f0', fontSize: '0.9rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <strong style={{ fontSize: '1.1rem', color: '#334155' }}>{packageStoreModal.cropName}</strong>
+                <div style={{ color: '#64748b', marginTop: '4px' }}>Grade: {packageStoreModal.qualityGrade}</div>
+              </div>
+              <div style={{ textAlign: 'right' }}>
+                <div style={{ color: '#64748b' }}>Original Qty:</div>
+                <strong>{packageStoreModal.quantity} {packageStoreModal.unit}</strong>
+              </div>
+            </div>
+
             <form onSubmit={submitPackageStore} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
               <div style={{ display: 'flex', gap: '15px' }}>
-                <input placeholder="Package ID (e.g. PKG-123)" required value={packageStoreForm.packageId} onChange={e => setPackageStoreForm({...packageStoreForm, packageId: e.target.value})} className="form-control" style={{ flex: 1 }} />
-                <input placeholder="Batch Number" required value={packageStoreForm.batchNumber} onChange={e => setPackageStoreForm({...packageStoreForm, batchNumber: e.target.value})} className="form-control" style={{ flex: 1 }} />
+                <div style={{ flex: 1 }}>
+                  <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Package ID (Auto)</label>
+                  <input required value={packageStoreForm.packageId} onChange={e => setPackageStoreForm({...packageStoreForm, packageId: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Batch Number (Auto)</label>
+                  <input required value={packageStoreForm.batchNumber} onChange={e => setPackageStoreForm({...packageStoreForm, batchNumber: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                </div>
               </div>
               <div style={{ display: 'flex', gap: '15px' }}>
-                <input placeholder="Total Weight" type="number" required value={packageStoreForm.weight} onChange={e => setPackageStoreForm({...packageStoreForm, weight: e.target.value})} className="form-control" style={{ flex: 1 }} />
-                <select value={packageStoreForm.unit} onChange={e => setPackageStoreForm({...packageStoreForm, unit: e.target.value})} className="form-control" style={{ flex: 1 }}>
-                  <option value="Kg">Kg</option>
-                  <option value="Quintal">Quintal</option>
-                  <option value="Ton">Ton</option>
-                </select>
+                <div style={{ flex: 1 }}>
+                  <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Final Cleaned Weight</label>
+                  <input type="number" step="0.1" required value={packageStoreForm.weight} onChange={e => setPackageStoreForm({...packageStoreForm, weight: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Unit</label>
+                  <select value={packageStoreForm.unit} onChange={e => setPackageStoreForm({...packageStoreForm, unit: e.target.value})} className="form-control" style={{ marginTop: '4px' }}>
+                    <option value="Kg">Kg</option>
+                    <option value="Quintal">Quintal</option>
+                    <option value="Ton">Ton</option>
+                  </select>
+                </div>
               </div>
               <div style={{ display: 'flex', gap: '15px' }}>
-                <input placeholder="Rack Number" required value={packageStoreForm.rack} onChange={e => setPackageStoreForm({...packageStoreForm, rack: e.target.value})} className="form-control" style={{ flex: 1 }} />
-                <input placeholder="Shelf Number" required value={packageStoreForm.shelf} onChange={e => setPackageStoreForm({...packageStoreForm, shelf: e.target.value})} className="form-control" style={{ flex: 1 }} />
+                <div style={{ flex: 1 }}>
+                  <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Assign Rack Number</label>
+                  <input placeholder="e.g. R-12" required value={packageStoreForm.rack} onChange={e => setPackageStoreForm({...packageStoreForm, rack: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Assign Shelf Number</label>
+                  <input placeholder="e.g. S-3" required value={packageStoreForm.shelf} onChange={e => setPackageStoreForm({...packageStoreForm, shelf: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                </div>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '10px' }}>
+              <div>
+                <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Specific Warehouse Address (if different from Head Office)</label>
+                <input placeholder="Full Address of the Warehouse Location" required value={packageStoreForm.address} onChange={e => setPackageStoreForm({...packageStoreForm, address: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>
                 <button type="button" className="btn btn-outline" onClick={() => setPackageStoreModal(null)}>Cancel</button>
                 <button type="submit" className="btn btn-primary">Package & Store</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Print Traceability Label Modal */}
+      {printLabelModal && (
+        <div className="society-modal-overlay" onClick={() => setPrintLabelModal(null)}>
+          <div className="society-modal-content" style={{ maxWidth: '400px' }} onClick={e => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }} className="no-print">
+              <h2 style={{ margin: 0 }}>Traceability Label</h2>
+              <button className="btn btn-primary btn-sm" onClick={() => window.print()}>🖨️ Print</button>
+            </div>
+            
+            {/* The actual label design that gets printed */}
+            <div className="printable-label" style={{ border: '2px dashed #cbd5e1', padding: '24px', borderRadius: '12px', background: '#fff', position: 'relative', overflow: 'hidden' }}>
+              <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '8px', background: 'var(--primary)' }}></div>
+              <div style={{ textAlign: 'center', marginBottom: '16px' }}>
+                <h3 style={{ margin: '0 0 4px 0', fontSize: '1.4rem', color: '#0f172a' }}>{printLabelModal.cropName}</h3>
+                <div style={{ display: 'inline-block', background: '#f8fafc', border: '1px solid #e2e8f0', padding: '4px 12px', borderRadius: '20px', fontSize: '0.85rem', fontWeight: 'bold', color: 'var(--primary)' }}>
+                  Grade {printLabelModal.qualityGrade}
+                </div>
+              </div>
+              
+              <div style={{ display: 'flex', justifyContent: 'center', margin: '20px 0' }}>
+                <div style={{ padding: '10px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
+                  <QRCodeSVG value={`${window.location.origin}/verify/${printLabelModal._id}`} size={120} level="H" />
+                </div>
+              </div>
+              
+              <div style={{ fontSize: '0.85rem', color: '#475569' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px dashed #e2e8f0' }}>
+                  <span>Batch No:</span> <strong>{printLabelModal.packageId || 'N/A'}</strong>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px dashed #e2e8f0' }}>
+                  <span>Weight:</span> <strong>{printLabelModal.quantity} {printLabelModal.unit}</strong>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px dashed #e2e8f0' }}>
+                  <span>Farmer:</span> <strong>{printLabelModal.farmerId?.fullName || 'Verified Farmer'}</strong>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px dashed #e2e8f0' }}>
+                  <span>Packaged:</span> <strong>{new Date().toLocaleDateString('en-IN')}</strong>
+                </div>
+              </div>
+              
+              <div style={{ textAlign: 'center', marginTop: '20px', fontSize: '0.75rem', color: '#94a3b8' }}>
+                Scan to verify digital twin on KrushiBazaar
+              </div>
+            </div>
+            
+            <div className="no-print" style={{ textAlign: 'center', marginTop: '15px' }}>
+              <button type="button" className="btn btn-outline" onClick={() => setPrintLabelModal(null)}>Close</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Transport Modal */}
+      {transportModal && (
+        <div className="society-modal-overlay" onClick={() => setTransportModal(null)}>
+          <div className="society-modal-content" onClick={e => e.stopPropagation()}>
+            <h2>🚛 Assign Transport Partner</h2>
+            
+            <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '8px', marginBottom: '15px', border: '1px solid #e2e8f0', fontSize: '0.9rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <strong style={{ fontSize: '1.1rem', color: '#334155' }}>Order: {transportModal.cropListingId?.cropName}</strong>
+                <div style={{ color: '#64748b', marginTop: '4px' }}>Buyer: {transportModal.buyerId?.name || transportModal.buyerId?.fullName || 'Buyer'}</div>
+              </div>
+              <div style={{ textAlign: 'right' }}>
+                <div style={{ color: '#64748b' }}>Quantity to ship:</div>
+                <strong>{transportModal.quantity} {transportModal.unit}</strong>
+              </div>
+            </div>
+
+            <form onSubmit={submitTransport} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+              <div>
+                <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Transport Company/Partner Name</label>
+                <input placeholder="e.g. VRL Logistics, Swift Transport" required value={transportForm.partnerName} onChange={e => setTransportForm({...transportForm, partnerName: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+              </div>
+              <div style={{ display: 'flex', gap: '15px' }}>
+                <div style={{ flex: 1 }}>
+                  <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Vehicle Number</label>
+                  <input placeholder="e.g. MH-27-AA-1234" required value={transportForm.vehicleNumber} onChange={e => setTransportForm({...transportForm, vehicleNumber: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Estimated Delivery Date</label>
+                  <input type="date" required value={transportForm.estimatedDelivery} onChange={e => setTransportForm({...transportForm, estimatedDelivery: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: '15px' }}>
+                <div style={{ flex: 1 }}>
+                  <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Driver Name</label>
+                  <input placeholder="e.g. Ramesh" required value={transportForm.driverName} onChange={e => setTransportForm({...transportForm, driverName: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Driver Contact Number</label>
+                  <input placeholder="Mobile Number" required value={transportForm.driverContact} onChange={e => setTransportForm({...transportForm, driverContact: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                </div>
+              </div>
+              
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>
+                <button type="button" className="btn btn-outline" onClick={() => setTransportModal(null)}>Cancel</button>
+                <button type="submit" className="btn btn-primary">Assign & Save</button>
               </div>
             </form>
           </div>

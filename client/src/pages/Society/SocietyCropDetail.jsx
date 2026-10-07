@@ -105,7 +105,8 @@ export default function SocietyCropDetail() {
   const farmerReviews = listing.farmerId?.rating?.count || 12;
   const isVerified = listing.farmerId?.isVerified;
 
-  const coordinates = listing.pickupLocation?.coordinates?.coordinates; // [lng, lat]
+  // Use actual coordinates if available, otherwise fallback to Amravati center [lng, lat]
+  const coordinates = listing.pickupLocation?.coordinates?.coordinates || [77.7523, 20.9320];
 
   return (
     <div className="crop-detail-page animate-fade-in" style={{ padding: '20px' }}>

@@ -166,11 +166,17 @@ export const updateListingStatus = asyncHandler(async (req, res) => {
 // @route   POST /api/admin/announcements
 // @access  Private/Admin
 export const createAnnouncement = asyncHandler(async (req, res) => {
-  const { title, message, targetRole, type } = req.body;
+  const { title, message, targetRole, type, expiresInHours } = req.body;
 
   if (!title || !message) {
     res.status(400);
     throw new Error('Please provide title and message for the announcement');
+  }
+
+  let expiresAt = undefined;
+  if (expiresInHours) {
+    expiresAt = new Date();
+    expiresAt.setHours(expiresAt.getHours() + parseInt(expiresInHours));
   }
 
   const announcement = await Announcement.create({
@@ -178,7 +184,8 @@ export const createAnnouncement = asyncHandler(async (req, res) => {
     message,
     targetRole: targetRole || 'all',
     type: type || 'info',
-    createdBy: req.user._id
+    createdBy: req.user._id,
+    ...(expiresAt && { expiresAt })
   });
 
   res.status(201).json(announcement);
@@ -190,6 +197,50 @@ export const createAnnouncement = asyncHandler(async (req, res) => {
 export const getAdminAnnouncements = asyncHandler(async (req, res) => {
   const announcements = await Announcement.find({}).sort({ createdAt: -1 });
   res.json(announcements);
+});
+
+// @desc    Update an announcement
+// @route   PUT /api/admin/announcements/:id
+// @access  Private/Admin
+export const updateAnnouncement = asyncHandler(async (req, res) => {
+  const { title, message, targetRole, type, expiresInHours } = req.body;
+  const announcement = await Announcement.findById(req.params.id);
+
+  if (announcement) {
+    announcement.title = title || announcement.title;
+    announcement.message = message || announcement.message;
+    announcement.targetRole = targetRole || announcement.targetRole;
+    announcement.type = type || announcement.type;
+    
+    if (expiresInHours) {
+      const expiresAt = new Date();
+      expiresAt.setHours(expiresAt.getHours() + parseInt(expiresInHours));
+      announcement.expiresAt = expiresAt;
+    } else if (expiresInHours === 0 || expiresInHours === '0') {
+      announcement.expiresAt = undefined; // Remove expiration
+    }
+
+    const updatedAnnouncement = await announcement.save();
+    res.json(updatedAnnouncement);
+  } else {
+    res.status(404);
+    throw new Error('Announcement not found');
+  }
+});
+
+// @desc    Delete an announcement
+// @route   DELETE /api/admin/announcements/:id
+// @access  Private/Admin
+export const deleteAnnouncement = asyncHandler(async (req, res) => {
+  const announcement = await Announcement.findById(req.params.id);
+
+  if (announcement) {
+    await announcement.deleteOne();
+    res.json({ message: 'Announcement removed' });
+  } else {
+    res.status(404);
+    throw new Error('Announcement not found');
+  }
 });
 
 // @desc    Get all disputes

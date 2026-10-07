@@ -34,7 +34,7 @@ export function AuthProvider({ children }) {
       socketInstance.emit('setup');
       
       // Listen for global incoming messages to trigger notifications and delivery receipts
-      socketInstance.on('message recieved', (newMessageReceived) => {
+      socketInstance.on('message received', (newMessageReceived) => {
         // Send a delivered signal to the server since it reached the client
         socketInstance.emit('message delivered', { 
           messageId: newMessageReceived._id, 
@@ -63,6 +63,28 @@ export function AuthProvider({ children }) {
   } else {
     delete axios.defaults.headers.common['Authorization'];
   }
+
+  // Setup axios interceptor to gracefully handle 401 unauthorized errors (e.g. token expired)
+  useEffect(() => {
+    const interceptor = axios.interceptors.response.use(
+      (response) => response,
+      (error) => {
+        if (error.response?.status === 401) {
+          // Token is invalid or expired
+          console.error("Token invalid or expired. Logging out.");
+          setUser(null);
+          localStorage.removeItem('krushibazaar_user');
+          delete axios.defaults.headers.common['Authorization'];
+          window.location.href = '/login';
+        }
+        return Promise.reject(error);
+      }
+    );
+
+    return () => {
+      axios.interceptors.response.eject(interceptor);
+    };
+  }, []);
 
   const login = useCallback(async (loginId, password) => {
     setLoading(true);

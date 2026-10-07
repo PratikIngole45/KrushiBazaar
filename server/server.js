@@ -11,6 +11,7 @@ import marketPriceRoutes from './routes/marketPriceRoutes.js';
 
 import { createServer } from 'http';
 import { configureSocket } from './config/socket.js';
+import { setIO } from './config/io.js';
 import chatRoutes from './routes/chatRoutes.js';
 import offerRoutes from './routes/offerRoutes.js';
 import reviewRoutes from './routes/reviewRoutes.js';
@@ -53,6 +54,7 @@ const app = express();
 const httpServer = createServer(app);
 const io = configureSocket(httpServer);
 app.set('io', io);
+setIO(io);
 
 // ─── Security Middleware ──────────────────────────────────────
 

@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import './AnnouncementsBanner.css';
 
 export default function AnnouncementsBanner() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const [announcements, setAnnouncements] = useState([]);
   const [visible, setVisible] = useState(true);
 
@@ -29,7 +29,7 @@ export default function AnnouncementsBanner() {
     }
   };
 
-  if (!visible || announcements.length === 0) return null;
+  if (!visible || announcements.length === 0 || user?.role === 'admin') return null;
 
   const a = announcements[0];
 

@@ -35,7 +35,8 @@ export default function MyOrders() {
       });
       setOrders(data);
     } catch (err) {
-      setError('Failed to load orders');
+      console.error(err);
+      setError(err.response?.data?.message || err.message || 'Failed to load orders');
     } finally {
       setLoading(false);
     }
@@ -76,7 +77,7 @@ export default function MyOrders() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '16px', color: 'var(--text-secondary)', flexWrap: 'wrap' }}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <span style={{ background: 'rgba(59, 130, 246, 0.1)', padding: '4px 8px', borderRadius: '6px', color: 'var(--accent)', fontSize: '0.85rem', fontWeight: '700' }}>Society</span>
-                    <span style={{ fontWeight: '500' }}>{order.societyId?.companyName || order.societyId?.fullName}</span>
+                    <span style={{ fontWeight: '500' }}>{order.societyId?.name || 'Society'}</span>
                   </span>
                   <span style={{ color: 'var(--border-color)' }}>|</span>
                   <span>📦 {order.quantity} {order.cropListingId?.unit}</span>
@@ -97,6 +98,29 @@ export default function MyOrders() {
                     <strong>Total Order Value:</strong> <span style={{ fontSize: '1.3rem', fontWeight: '800', marginLeft: '6px', color: 'var(--green-700)' }}>₹{order.totalPrice?.toLocaleString('en-IN')}</span>
                   </p>
                 </div>
+
+                {order.transportationDetails && order.transportationDetails.partnerName && (
+                  <div style={{ 
+                    marginTop: '12px', 
+                    background: '#f8fafc', 
+                    padding: '12px 16px', 
+                    borderRadius: '8px', 
+                    border: '1px solid #e2e8f0',
+                    fontSize: '0.9rem'
+                  }}>
+                    <h4 style={{ margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: '6px', color: '#334155' }}>
+                      🚛 Transport Details Assigned
+                    </h4>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', color: '#475569' }}>
+                      <div><strong>Partner:</strong> {order.transportationDetails.partnerName}</div>
+                      <div><strong>Vehicle:</strong> {order.transportationDetails.vehicleNumber}</div>
+                      <div><strong>Driver:</strong> {order.transportationDetails.driverContact}</div>
+                      {order.transportationDetails.estimatedDelivery && (
+                        <div><strong>Est. Delivery:</strong> {new Date(order.transportationDetails.estimatedDelivery).toLocaleDateString('en-IN')}</div>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="offer-actions" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '16px', minWidth: '150px' }}>

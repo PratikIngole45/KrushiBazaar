@@ -1,5 +1,5 @@
 import express from 'express';
-import { getSystemStats, getUsers, toggleUserStatus, getListings, updateListingStatus, createAnnouncement, getAdminAnnouncements, getDisputes, resolveDispute, getAdminSchemes, createScheme, updateScheme, deleteScheme } from '../controllers/adminController.js';
+import { getSystemStats, getUsers, toggleUserStatus, getListings, updateListingStatus, createAnnouncement, getAdminAnnouncements, updateAnnouncement, deleteAnnouncement, getDisputes, resolveDispute, getAdminSchemes, createScheme, updateScheme, deleteScheme } from '../controllers/adminController.js';
 import { protect, authorizeRoles } from '../middleware/authMiddleware.js';
 import { validateMongoId } from '../middleware/validators.js';
 
@@ -18,6 +18,8 @@ router.put('/listings/:id/status', validateMongoId, updateListingStatus);
 
 router.post('/announcements', createAnnouncement);
 router.get('/announcements', getAdminAnnouncements);
+router.put('/announcements/:id', validateMongoId, updateAnnouncement);
+router.delete('/announcements/:id', validateMongoId, deleteAnnouncement);
 
 router.get('/disputes', getDisputes);
 router.put('/disputes/:id/resolve', resolveDispute);

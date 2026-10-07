@@ -61,13 +61,13 @@ export const configureSocket = (httpServer) => {
       }
     });
 
-    socket.on('new message', async (newMessageRecieved) => {
-      const chat = newMessageRecieved.chatId;
+    socket.on('new message', async (newMessageReceived) => {
+      const chat = newMessageReceived.chatId;
       
       if (!chat || !chat.participants) return;
 
       // Validate message text
-      const text = newMessageRecieved.text;
+      const text = newMessageReceived.text;
       if (!text || typeof text !== 'string' || text.trim().length === 0 || text.length > 2000) {
         socket.emit('error', { message: 'Message text is required and must be under 2000 characters' });
         return;
@@ -110,7 +110,7 @@ export const configureSocket = (httpServer) => {
         // Notify sender that message is saved (1 gray tick)
         socket.emit('message saved', {
           ...savedMessage._doc,
-          tempId: newMessageRecieved.tempId
+          tempId: newMessageReceived.tempId
         });
 
         // Broadcast to all participants except sender
@@ -118,7 +118,7 @@ export const configureSocket = (httpServer) => {
           const participantId = user.userId._id?.toString() || user.userId.toString();
           if (participantId === authenticatedUserId) continue;
 
-          socket.in(participantId).emit('message recieved', {
+          socket.in(participantId).emit('message received', {
             ...savedMessage._doc,
             chat: chat
           });

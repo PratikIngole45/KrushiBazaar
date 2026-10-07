@@ -141,7 +141,8 @@ const getFarmerListings = asyncHandler(async (req, res) => {
 // @access  Public
 const getListingById = asyncHandler(async (req, res) => {
   const listing = await CropListing.findById(req.params.id)
-    .populate('farmerId', 'fullName rating profileImage address');
+    .populate('farmerId', 'fullName rating profileImage address userId')
+    .populate('societyId', 'name mobileNumber registrationDetails state district taluka village');
 
   if (listing) {
     res.json(listing);

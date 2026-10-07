@@ -17,8 +17,10 @@ export default function MarketplaceMap({ listings, userLocation }) {
       
       mapInstanceRef.current = window.L.map(mapRef.current).setView(center, userLocation ? 10 : 7);
 
-      window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+      // Use standard Google Maps Roadmap
+      window.L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+        maxZoom: 22,
+        attribution: '&copy; Google Maps'
       }).addTo(mapInstanceRef.current);
 
       if (userLocation) {

@@ -195,12 +195,12 @@ export const getTransactions = asyncHandler(async (req, res) => {
     const listings = await CropListing.find({
       userId: req.user._id,
       status: 'sold'
-    }).populate('societyId', 'companyName fullName');
+    }).populate('societyId', 'name mobileNumber');
 
     mappedTransactions = listings.map(listing => ({
       _id: listing._id,
       listingId: { cropName: listing.cropName, unit: listing.unit },
-      buyerId: { fullName: listing.societyId?.companyName || listing.societyId?.fullName || 'Society' },
+      buyerId: { fullName: listing.societyId?.name || 'Society' },
       finalPrice: listing.expectedPrice,
       quantity: listing.quantity,
       totalAmount: listing.expectedPrice * listing.quantity,
@@ -211,15 +211,15 @@ export const getTransactions = asyncHandler(async (req, res) => {
     const orders = await Order.find({
       buyerId: req.user._id,
       status: { $in: ['delivered', 'buyer_paid_society', 'completed'] }
-    }).populate('listingId', 'cropName unit').populate('societyId', 'companyName fullName');
+    }).populate('cropListingId', 'cropName unit').populate('societyId', 'name mobileNumber');
 
     mappedTransactions = orders.map(order => ({
       _id: order._id,
-      listingId: { cropName: order.listingId?.cropName || 'Unknown Crop', unit: order.listingId?.unit || 'Quintal' },
-      farmerId: { fullName: order.societyId?.companyName || order.societyId?.fullName || 'Society' },
-      finalPrice: order.pricePerUnit,
+      listingId: { cropName: order.cropListingId?.cropName || 'Unknown Crop', unit: order.cropListingId?.unit || 'Quintal' },
+      farmerId: { fullName: order.societyId?.name || 'Society' },
+      finalPrice: order.totalPrice / order.quantity,
       quantity: order.quantity,
-      totalAmount: order.totalAmount,
+      totalAmount: order.totalPrice,
       dealDate: order.paymentDetails?.buyerToSocietyDate || order.updatedAt
     }));
   } else {

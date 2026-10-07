@@ -18,8 +18,10 @@ export default function LocationPickerMap({ initialCoords, onLocationChange }) {
       
       mapInstanceRef.current = window.L.map(mapRef.current).setView(center, zoom);
 
-      window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors'
+      // Use standard Google Maps Roadmap (like the default mobile app view)
+      window.L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+        maxZoom: 22,
+        attribution: '&copy; Google Maps'
       }).addTo(mapInstanceRef.current);
 
       // Create a custom draggable marker

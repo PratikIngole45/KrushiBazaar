@@ -82,9 +82,9 @@ export default function ChatPage() {
       });
     };
     
-    socket.on('message recieved', handleNewMessage);
+    socket.on('message received', handleNewMessage);
     return () => {
-      socket.off('message recieved', handleNewMessage);
+      socket.off('message received', handleNewMessage);
     };
   }, [socket]);
 

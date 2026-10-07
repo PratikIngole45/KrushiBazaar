@@ -49,17 +49,31 @@ const CropListingSchema = new mongoose.Schema({
   societyId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   qrCode: { type: String },
   warehouseLocation: {
+    address: { type: String },
     rack: { type: String },
     shelf: { type: String }
   },
 
   // Society Inspection Details
   inspectionDetails: {
+    inspectionId: { type: String },
+    procurementId: { type: String },
+    inspectorName: { type: String },
+    inspectionDate: { type: String },
+    inspectionLocation: { type: String },
+    receivedQty: { type: String },
+    acceptedQty: { type: String },
+    rejectedQty: { type: String },
     size: { type: String },
     color: { type: String },
     freshness: { type: String },
     damage: { type: String },
     impurities: { type: String },
+    moisture: { type: String },
+    physicalDamage: { type: String },
+    pestDamage: { type: String },
+    condition: { type: String },
+    cropSpecificParams: { type: Object },
     remarks: { type: String },
     inspectedAt: { type: Date }
   },

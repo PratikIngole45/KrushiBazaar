@@ -104,19 +104,33 @@ export default function CropDetail() {
 
   const categoryIcon = cropCategories.find(c => listing.cropCategory.toLowerCase().includes(c.name.toLowerCase().split(' ')[0]))?.icon || '🌱';
 
+  const displayLocation = listing.societyId ? {
+    village: listing.societyId.village,
+    taluka: listing.societyId.taluka,
+    district: listing.societyId.district,
+    state: listing.societyId.state,
+    fullAddress: listing.warehouseLocation?.address 
+      ? `Warehouse: ${listing.warehouseLocation.address}`
+      : `Society Warehouse, ${listing.societyId.village || ''} ${listing.societyId.taluka || ''}`.trim()
+  } : listing.pickupLocation;
+
   const locationText = [
-    listing.pickupLocation?.village,
-    listing.pickupLocation?.taluka,
-    listing.pickupLocation?.district,
-    listing.pickupLocation?.state
+    displayLocation?.village,
+    displayLocation?.taluka,
+    displayLocation?.district,
+    displayLocation?.state
   ].filter(Boolean).join(', ');
 
   const farmerName = listing.farmerId?.fullName || 'Farmer';
-  const farmerRating = listing.farmerId?.rating?.average || 4.5;
-  const farmerReviews = listing.farmerId?.rating?.count || 12;
+  const farmerRating = listing.farmerId?.rating?.average || 0;
+  const farmerReviews = listing.farmerId?.rating?.count || 0;
   const isVerified = listing.farmerId?.isVerified;
 
-  const coordinates = listing.pickupLocation?.coordinates?.coordinates; // [lng, lat]
+  const societyName = listing.societyId?.name || 'Partner Society';
+  const societyRegNo = listing.societyId?.registrationDetails?.societyRegNo || 'Pending Verification';
+  const societyMobile = listing.societyId?.mobileNumber || 'Not provided';
+
+  const coordinates = listing.pickupLocation?.coordinates?.coordinates || [77.7523, 20.9320]; // [lng, lat] - Default to Amravati
 
   return (
     <div className="crop-detail-page animate-fade-in">
@@ -161,6 +175,41 @@ export default function CropDetail() {
               <div className="spec-item"><span className="spec-label">Listed</span><span className="spec-value">{new Date(listing.createdAt).toLocaleDateString('en-IN')}</span></div>
             </div>
           </div>
+
+          {/* Farmer Card (Moved to Left Column) */}
+          <div className="farmer-card card" style={{ marginTop: '20px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
+              <h3 style={{ margin: 0 }}>👨‍🌾 Farmer Details</h3>
+              <span className="badge badge-gray" style={{ fontSize: '0.75rem' }}>Origin Source</span>
+            </div>
+            <div className="farmer-card-info">
+              <div className="avatar-placeholder avatar-lg" style={{ background: '#e8f5e9', color: '#2e7d32', fontSize: '1.5rem' }}>
+                {farmerName[0]}
+              </div>
+              <div>
+                <div className="farmer-card-name">
+                  {farmerName}
+                  {isVerified && <span className="verified-tick" style={{ marginLeft: '6px' }}>✓</span>}
+                </div>
+                <div className="farmer-card-rating">
+                  {farmerReviews > 0 ? (
+                    <>⭐ {farmerRating} ({farmerReviews} reviews)</>
+                  ) : (
+                    <span style={{ color: '#666', fontSize: '0.9rem' }}>No ratings yet</span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div style={{ marginTop: 'var(--space-6)', borderTop: '1px solid var(--border-color)', paddingTop: 'var(--space-4)' }}>
+              <h4 style={{ marginBottom: 'var(--space-3)' }}>Recent Reviews</h4>
+              {listing.farmerId?.userId ? (
+                <ReviewList userId={listing.farmerId.userId} />
+              ) : (
+                <p style={{ color: 'var(--text-secondary)' }}>Review data unavailable.</p>
+              )}
+            </div>
+          </div>
         </div>
 
         {/* Right: Price, Farmer, Actions */}
@@ -195,9 +244,13 @@ export default function CropDetail() {
                 </button>
               )}
               <div className="secondary-actions" style={{ display: 'flex', gap: '10px', marginTop: '15px' }}>
+                <Link to={`/verify/${listing._id}`} className="btn btn-sm btn-outline" style={{ flex: 1, textAlign: 'center' }}>
+                  🔗 Traceability Report
+                </Link>
                 <button
                   className={`btn btn-sm ${isSaved ? 'btn-primary' : 'btn-outline'}`}
                   onClick={handleToggleSave}
+                  style={{ flex: 1 }}
                 >
                   {isSaved ? '♥ Saved' : '♡ Save'}
                 </button>
@@ -273,37 +326,44 @@ export default function CropDetail() {
             )}
           </div>
 
-          {/* Farmer Card */}
-          <div className="farmer-card card">
-            <h3>👨‍🌾 Farmer Details</h3>
-            <div className="farmer-card-info">
-              <div className="avatar-placeholder avatar-lg" style={{ background: '#e8f5e9', color: '#2e7d32', fontSize: '1.5rem' }}>
-                {farmerName[0]}
+          {/* Society Card */}
+          {listing.societyId && (
+            <div className="farmer-card card" style={{ marginBottom: '20px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
+                <h3 style={{ margin: 0 }}>🏢 Society Details</h3>
+                <span className="badge badge-green">Verified Partner</span>
               </div>
-              <div>
-                <div className="farmer-card-name">
-                  {farmerName}
-                  {isVerified && <span className="verified-tick" style={{ marginLeft: '6px' }}>✓</span>}
+              <div className="farmer-card-info">
+                <div className="avatar-placeholder avatar-lg" style={{ background: '#e0f2fe', color: '#0369a1', fontSize: '1.5rem' }}>
+                  {societyName[0]}
                 </div>
-                <div className="farmer-card-rating">
-                  ⭐ {farmerRating} ({farmerReviews} reviews)
-                </div>
-                <div className="farmer-card-location">
-                  📍 {listing.pickupLocation?.village || listing.pickupLocation?.taluka}, {listing.pickupLocation?.district}
+                <div>
+                  <div className="farmer-card-name">
+                    {societyName}
+                    <span className="verified-tick" style={{ marginLeft: '6px' }}>✓</span>
+                  </div>
+                  <div className="farmer-card-location" style={{ marginTop: '4px' }}>
+                    Registration No: {societyRegNo}
+                  </div>
+                  {isPremium ? (
+                     <div className="farmer-card-location" style={{ marginTop: '4px', color: '#16a34a', fontWeight: '500' }}>
+                       📞 {societyMobile}
+                     </div>
+                  ) : (
+                     <div className="farmer-card-location" style={{ marginTop: '4px', cursor: 'pointer', color: '#3b82f6', textDecoration: 'underline' }} onClick={() => setShowPremiumModal(true)}>
+                       📞 Unlock Contact Number
+                     </div>
+                  )}
                 </div>
               </div>
             </div>
+          )}
 
-            <div style={{ marginTop: 'var(--space-6)', borderTop: '1px solid var(--border-color)', paddingTop: 'var(--space-4)' }}>
-              <h4 style={{ marginBottom: 'var(--space-3)' }}>Recent Reviews</h4>
-              <ReviewList userId={listing.farmerId?.userId} />
-            </div>
-          </div>
 
           {/* Location Card */}
           <div className="location-card card">
-            <h3>📍 Pickup Location & Route</h3>
-            <p className="location-address">{listing.pickupLocation?.fullAddress}</p>
+            <h3>📍 Current Storage Location</h3>
+            <p className="location-address">{displayLocation?.fullAddress}</p>
             <p className="location-full">{locationText}</p>
 
             <div style={{ marginTop: 'var(--space-3)' }}>

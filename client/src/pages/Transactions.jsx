@@ -21,7 +21,8 @@ export default function Transactions() {
       });
       setTransactions(data);
     } catch (err) {
-      setError('Failed to load transactions');
+      console.error(err);
+      setError(err.response?.data?.message || err.message || 'Failed to load transactions');
     } finally {
       setLoading(false);
     }
@@ -74,7 +75,7 @@ export default function Transactions() {
 
                 <div className="txn-data-group">
                   <span className="txn-label">Total Value</span>
-                  <span className="txn-value total">₹{txn.totalAmount.toLocaleString('en-IN')}</span>
+                  <span className="txn-value total">₹{txn.totalAmount ? txn.totalAmount.toLocaleString('en-IN') : 0}</span>
                 </div>
               </div>
 

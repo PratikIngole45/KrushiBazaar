@@ -65,10 +65,16 @@ export default function Navbar() {
               <LanguageSwitcher />
               <div className="nav-user-section">
                 <div className="nav-user-info">
-                  <div className="avatar-placeholder avatar-sm">
-                    {user.name?.[0]?.toUpperCase() || 'U'}
-                  </div>
-                  <span className="nav-user-name">{user.name}</span>
+                  {user.profileImage ? (
+                    <img src={user.profileImage} alt="Profile" className="avatar-sm" style={{ width: '32px', height: '32px', borderRadius: '50%', objectFit: 'cover' }} />
+                  ) : (
+                    <div className="avatar-placeholder avatar-sm">
+                      {((user?.role === 'society' || user?.role === 'buyer' || user?.role === 'industry') && user?.companyName ? user.companyName : user?.name)?.[0]?.toUpperCase() || 'U'}
+                    </div>
+                  )}
+                  <span className="nav-user-name" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '150px' }}>
+                    {(user?.role === 'society' || user?.role === 'buyer' || user?.role === 'industry') && user?.companyName ? user.companyName : user?.name}
+                  </span>
                 </div>
                 <button className="btn btn-ghost btn-sm" onClick={handleLogout}>
                   Logout

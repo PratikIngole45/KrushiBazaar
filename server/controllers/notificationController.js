@@ -1,5 +1,6 @@
 import asyncHandler from 'express-async-handler';
 import Notification from '../models/Notification.js';
+import { getIO } from '../config/io.js';
 
 // @desc    Get logged in user's notifications
 // @route   GET /api/notifications
@@ -55,13 +56,18 @@ export const markAllAsRead = asyncHandler(async (req, res) => {
 // Utility function to create a notification (to be used internally by other controllers)
 export const createNotification = async (userId, type, title, message, link) => {
   try {
-    await Notification.create({
+    const notification = await Notification.create({
       userId,
       type,
       title,
       message,
       link
     });
+
+    const io = getIO();
+    if (io) {
+      io.to(userId.toString()).emit('new notification', notification);
+    }
   } catch (error) {
     console.error('Failed to create notification:', error);
   }

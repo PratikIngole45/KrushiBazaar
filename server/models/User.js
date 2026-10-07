@@ -3,16 +3,24 @@ import bcrypt from 'bcryptjs';
 
 const UserSchema = new mongoose.Schema({
   name: { type: String },
+  companyName: { type: String },
+  profileImage: { type: String },
   krushiId: { type: String, unique: true },
   registrationDetails: {
     societyRegNo: String,
     gstNumber: String,
-    industryType: String
+    tradeLicenseNo: String,
+    industryType: String,
+    societyType: String,
+    establishmentYear: String,
+    designation: String
   },
   state: { type: String },
   district: { type: String },
   taluka: { type: String },
   village: { type: String },
+  businessAddress: { type: String },
+  pinCode: { type: String },
   mobileNumber: {
     type: String,
     required: [true, 'Please add a mobile number'],
