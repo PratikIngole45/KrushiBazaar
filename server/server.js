@@ -3,6 +3,9 @@ import dotenv from 'dotenv';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
+import rateLimit from 'express-rate-limit';
+import mongoSanitize from 'express-mongo-sanitize';
+import hpp from 'hpp';
 import connectDB from './config/db.js';
 import { notFound, errorHandler } from './middleware/errorMiddleware.js';
 import authRoutes from './routes/authRoutes.js';
@@ -61,19 +64,24 @@ setIO(io);
 // Helmet: Set security HTTP headers (CSP, HSTS, X-Frame-Options, etc.)
 app.use(helmet());
 
+// Rate Limiting: Prevent DDoS and Brute Force attacks
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 1000, // limit each IP to 1000 requests per windowMs
+  message: 'Too many requests from this IP, please try again later.'
+});
+app.use('/api', limiter);
 // CORS: Restrict to known origins only
 const allowedOrigins = [
   'http://localhost:5173',
   'http://127.0.0.1:5173',
 ];
 if (process.env.FRONTEND_URL) {
-  // Allow multiple comma-separated URLs, trim spaces, and remove trailing slashes
   const envOrigins = process.env.FRONTEND_URL.split(',').map(url => url.trim().replace(/\/$/, ''));
   allowedOrigins.push(...envOrigins);
 }
 app.use(cors({
   origin: (origin, callback) => {
-    // Allow requests with no origin (mobile apps, curl, server-to-server)
     if (!origin || allowedOrigins.includes(origin)) {
       callback(null, true);
     } else {

@@ -869,3 +869,29 @@ font {
   pointer-events: none !important;
 }
 
+/* ========== PRINT STYLES ========== */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .printable-document, .printable-document * {
+    visibility: visible;
+  }
+  .printable-document {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+  }
+  @page {
+    size: auto;
+    margin: 0mm;
+  }
+  html, body {
+    overflow: hidden !important;
+    height: 100vh !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

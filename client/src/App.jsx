@@ -13,6 +13,7 @@ const LoginPage = React.lazy(() => import('./pages/Auth/LoginPage'));
 const RegisterPage = React.lazy(() => import('./pages/Auth/RegisterPage'));
 const PublicMarketPrices = React.lazy(() => import('./pages/Public/PublicMarketPrices'));
 const Traceability = React.lazy(() => import('./pages/Traceability'));
+const TrackOrder = React.lazy(() => import('./pages/Public/TrackOrder'));
 
 const FarmerDashboard = React.lazy(() => import('./pages/Farmer/FarmerDashboard'));
 const MarketPrices = React.lazy(() => import('./pages/Farmer/MarketPrices'));
@@ -88,6 +89,7 @@ function AppRoutes() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/market-prices" element={<PublicMarketPrices />} />
         <Route path="/verify/:id" element={<Traceability />} />
+        <Route path="/track/:id" element={<TrackOrder />} />
         <Route path="/login" element={<GuestRoute><LoginPage /></GuestRoute>} />
         <Route path="/register" element={<GuestRoute><RegisterPage /></GuestRoute>} />
 

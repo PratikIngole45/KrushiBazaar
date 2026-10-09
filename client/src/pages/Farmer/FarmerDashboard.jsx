@@ -108,9 +108,39 @@ export default function FarmerDashboard() {
       case 'offer': return '💰';
       case 'message': return '💬';
       case 'alert': return '⚠️';
-      case 'deal': return '✅';
+      case 'deal': return '🤝';
+      case 'order_placed': return '📦';
+      case 'order_update': return '🚚';
+      case 'payment_received': return '💸';
       case 'system': return '📢';
       default: return '🔔';
+    }
+  };
+
+  const getNotifColor = (type) => {
+    switch (type) {
+      case 'offer': return { bg: '#fef3c7', text: '#d97706' }; // Amber
+      case 'message': return { bg: '#e0e7ff', text: '#4f46e5' }; // Indigo
+      case 'alert': return { bg: '#fee2e2', text: '#dc2626' }; // Red
+      case 'deal': 
+      case 'order_placed': 
+      case 'payment_received': return { bg: '#dcfce7', text: '#16a34a' }; // Green
+      case 'order_update': return { bg: '#e0f2fe', text: '#0284c7' }; // Light Blue
+      default: return { bg: '#f1f5f9', text: '#64748b' }; // Slate
+    }
+  };
+
+  const getNotifTitle = (type) => {
+    switch (type) {
+      case 'offer': return 'New Offer';
+      case 'message': return 'New Message';
+      case 'alert': return 'Important Alert';
+      case 'deal': return 'Deal Finalized';
+      case 'order_placed': return 'New Order Received';
+      case 'order_update': return 'Order Status Updated';
+      case 'payment_received': return 'Payment Received';
+      case 'system': return 'System Notification';
+      default: return 'Notification';
     }
   };
 
@@ -195,80 +225,90 @@ export default function FarmerDashboard() {
       {/* Quick Actions + Market Preview */}
       <div className="dashboard-grid">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-6)' }}>
-          {/* AI Recommendation (Market Trend) */}
-          {insights?.marketInsight && (
-            <div className="ai-recommend-card card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                <div className="ai-badge">🤖 AI Insight</div>
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <button
-                    onClick={() => handleToggleWatchlist(insights.marketInsight.cropName)}
-                    className="btn btn-sm"
-                    style={{ 
-                      background: user?.marketWatchlist?.includes(insights.marketInsight.cropName) ? 'var(--gray-100)' : 'transparent', 
-                      border: '1px solid var(--primary)', 
-                      color: user?.marketWatchlist?.includes(insights.marketInsight.cropName) ? 'var(--gray-600)' : 'var(--primary-dark)', 
-                      fontSize: '0.8rem', padding: '2px 8px' 
-                    }}
-                    title={`Toggle tracking for ${insights.marketInsight.cropName}`}
-                  >
-                    {user?.marketWatchlist?.includes(insights.marketInsight.cropName) ? '✓ Tracking' : '➕ Track'} {insights.marketInsight.cropName}
-                  </button>
-                  <button
-                    onClick={() => setShowWatchlistModal(true)}
-                    className="btn btn-sm"
-                    style={{ background: 'transparent', border: '1px solid var(--border-color)', fontSize: '0.8rem', padding: '2px 8px' }}
-                    title="Add a different crop to your watchlist"
-                  >
-                    ➕ Other
-                  </button>
-                </div>
-              </div>
-              <h3>{insights.marketInsight.title}</h3>
-              <p>
-                {insights.marketInsight.message}
-              </p>
-              <div className="ai-recommend-action" style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '16px', borderTop: '1px dashed var(--gray-300)', paddingTop: '16px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span className="badge badge-green">
-                    {insights.marketInsight.trendText === 'stable' ? '⚖️ Hold or List' : '📈 Recommended: List Now'}
-                  </span>
-                  <Link to="/farmer/create-listing" className="btn btn-sm btn-primary">Create Listing</Link>
+          {/* AI Recommendations (Market Trends) */}
+          {insights?.marketInsights && insights.marketInsights.length > 0 && (
+            <div className="ai-recommend-card card" style={{ padding: 'var(--space-4)', border: '1px solid var(--border-color)', background: '#fff', boxShadow: 'var(--shadow-sm)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', borderBottom: '1px solid var(--gray-200)', paddingBottom: '12px' }}>
+                <div className="ai-badge" style={{ display: 'inline-block', background: 'var(--green-100)', color: 'var(--green-800)', padding: '6px 12px', borderRadius: '50px', fontWeight: 'bold', fontSize: '0.85rem' }}>
+                  🤖 AI Market Insights
                 </div>
                 <button
-                  onClick={() => handleAskAI(insights.marketInsight.cropName, insights.marketInsight.marketName)}
-                  className="btn btn-sm"
-                  style={{ background: 'var(--green-50)', color: 'var(--green-800)', width: '100%', border: '1px solid var(--green-200)' }}
+                  onClick={() => setShowWatchlistModal(true)}
+                  className="btn btn-sm btn-ghost"
+                  style={{ color: 'var(--primary-dark)', fontWeight: '600' }}
+                  title="Manage tracked crops"
                 >
-                  Ask KrushiMitra AI for Deep-Dive →
+                  <span style={{ marginRight: '6px' }}>⚙️</span> Manage Tracked Crops
                 </button>
               </div>
-            </div>
-          )}
-
-          {/* Planting Advisory */}
-          {insights?.plantingAdvisory && (
-            <div className="card" style={{ padding: 'var(--space-4)', border: '1px solid var(--border-color)', borderLeft: '4px solid var(--green-500)', transition: 'transform 0.2s, box-shadow 0.2s', background: '#f6fdf7' }} onMouseOver={(e) => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = 'var(--shadow-md)'; }} onMouseOut={(e) => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = 'var(--shadow-sm)'; }}>
-              <div style={{ display: 'flex', gap: '12px' }}>
-                <div style={{ background: 'var(--green-50)', padding: '8px', borderRadius: '50%', color: 'var(--green-600)', fontSize: '1.2rem', width: '36px', height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>🌱</div>
-                <div>
-                  <h4 style={{ margin: '0 0 6px 0', fontSize: '1rem', color: 'var(--green-800)' }}>{insights.plantingAdvisory.season}</h4>
-                  <p style={{ margin: '0 0 4px 0', fontSize: '0.95rem', fontWeight: '600', color: 'var(--text-primary)' }}>
-                    {insights.plantingAdvisory.suggestion}
-                  </p>
-                  <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                    {insights.plantingAdvisory.message}
-                  </p>
-                </div>
+              
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                {insights.marketInsights.map((insight, index) => (
+                  <div key={index} style={{ border: '1px solid', borderColor: insight.isUp ? 'var(--green-200)' : 'var(--red-200)', borderRadius: '12px', padding: '16px', background: insight.isUp ? 'linear-gradient(to right, #f0fdf4, #ffffff)' : 'linear-gradient(to right, #fef2f2, #ffffff)', transition: 'transform 0.2s', cursor: 'default' }} onMouseOver={(e) => e.currentTarget.style.transform = 'translateY(-2px)'} onMouseOut={(e) => e.currentTarget.style.transform = 'none'}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
+                      <h3 style={{ margin: 0, fontSize: '1.2rem', color: 'var(--text-primary)', fontWeight: '700' }}>{insight.title}</h3>
+                      <button
+                        onClick={() => handleToggleWatchlist(insight.cropName)}
+                        className="btn btn-sm"
+                        style={{ 
+                          background: user?.marketWatchlist?.includes(insight.cropName) ? 'var(--gray-100)' : 'white', 
+                          border: '1px solid',
+                          borderColor: user?.marketWatchlist?.includes(insight.cropName) ? 'transparent' : 'var(--primary)', 
+                          color: user?.marketWatchlist?.includes(insight.cropName) ? 'var(--gray-600)' : 'var(--primary-dark)', 
+                          fontSize: '0.8rem', padding: '4px 10px', borderRadius: '50px', display: 'flex', alignItems: 'center', gap: '4px'
+                        }}
+                        title={user?.marketWatchlist?.includes(insight.cropName) ? `Stop tracking ${insight.cropName}` : `Track ${insight.cropName}`}
+                      >
+                        {user?.marketWatchlist?.includes(insight.cropName) ? <span>★ Tracked</span> : <span>☆ Track</span>}
+                      </button>
+                    </div>
+                    <p style={{ margin: '0 0 16px 0', color: 'var(--text-secondary)', fontSize: '0.95rem', lineHeight: '1.5' }}>
+                      {insight.message}
+                    </p>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+                      <span className={`badge ${insight.isUp ? 'badge-green' : 'badge-red'}`} style={{ padding: '6px 12px', fontSize: '0.85rem' }}>
+                        {insight.trendText === 'stable' ? '⚖️ Hold or List' : (insight.isUp ? '📈 Recommended: List Now' : '📉 Warning: Prices Down')}
+                      </span>
+                      <div style={{ display: 'flex', gap: '10px' }}>
+                        <button
+                          onClick={() => handleAskAI(insight.cropName, insight.marketName)}
+                          className="btn btn-sm btn-outline"
+                          style={{ borderColor: 'var(--gray-300)', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '6px' }}
+                        >
+                          🤖 Ask AI
+                        </button>
+                        {insight.isUp && (
+                          <Link to="/farmer/create-listing" className="btn btn-sm btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '6px', boxShadow: '0 2px 4px rgba(34,197,94,0.3)' }}>
+                            ➕ Create Listing
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           )}
-
-
         </div>
 
         {/* Right Column: AI Insights & Navigation */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-6)' }}>
+
+          {/* AI Disease Scanner CTA */}
+          <div className="card" style={{ padding: 'var(--space-4)', border: '1px solid var(--border-color)', borderLeft: '4px solid #8b5cf6', background: '#f5f3ff', cursor: 'pointer', transition: 'transform 0.2s' }} onClick={() => { setChatPrompt('I want to check my crop for diseases using a photo.'); setIsChatOpen(true); }} onMouseOver={(e) => e.currentTarget.style.transform = 'translateY(-2px)'} onMouseOut={(e) => e.currentTarget.style.transform = 'none'}>
+            <div style={{ display: 'flex', gap: '12px', alignItems: 'center', marginBottom: '8px' }}>
+              <div style={{ background: '#ede9fe', padding: '8px', borderRadius: '50%', color: '#7c3aed', fontSize: '1.2rem', width: '36px', height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>🦠</div>
+              <div>
+                <h4 style={{ margin: 0, color: '#5b21b6', fontSize: '1rem' }}>AI Disease Scanner</h4>
+              </div>
+            </div>
+            <p style={{ margin: '0 0 10px 0', fontSize: '0.85rem', color: '#4c1d95' }}>
+              Got a sick plant? Upload a photo to the AI Assistant and get instant treatment recommendations!
+            </p>
+            <div style={{ color: '#6d28d9', fontSize: '0.85rem', fontWeight: 'bold' }}>
+              Open Assistant &rarr;
+            </div>
+          </div>
 
           <Link to="/farmer/market-prices" className="card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'var(--space-4)', textDecoration: 'none', color: 'var(--text-primary)', border: '1px solid var(--border-color)', transition: 'transform 0.2s, box-shadow 0.2s', cursor: 'pointer' }} onMouseOver={(e) => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = 'var(--shadow-md)'; }} onMouseOut={(e) => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = 'var(--shadow-sm)'; }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -314,8 +354,23 @@ export default function FarmerDashboard() {
             </Link>
           )}
 
-          {/* Weather Widget */}
-          <WeatherWidget />
+          {/* Planting Advisory (Replaced Weather Widget) */}
+          {insights?.plantingAdvisory && (
+            <div className="card" style={{ padding: 'var(--space-4)', border: '1px solid var(--border-color)', borderLeft: '4px solid var(--green-500)', transition: 'transform 0.2s, box-shadow 0.2s', background: '#f6fdf7' }} onMouseOver={(e) => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = 'var(--shadow-md)'; }} onMouseOut={(e) => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = 'var(--shadow-sm)'; }}>
+              <div style={{ display: 'flex', gap: '12px' }}>
+                <div style={{ background: 'var(--green-50)', padding: '8px', borderRadius: '50%', color: 'var(--green-600)', fontSize: '1.2rem', width: '36px', height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>🌱</div>
+                <div>
+                  <h4 style={{ margin: '0 0 6px 0', fontSize: '1rem', color: 'var(--green-800)' }}>{insights.plantingAdvisory.season}</h4>
+                  <p style={{ margin: '0 0 4px 0', fontSize: '0.95rem', fontWeight: '600', color: 'var(--text-primary)' }}>
+                    {insights.plantingAdvisory.suggestion}
+                  </p>
+                  <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                    {insights.plantingAdvisory.message}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -325,12 +380,47 @@ export default function FarmerDashboard() {
         <div className="activity-list">
           {notifications.length > 0 ? (
             notifications.map((item) => (
-              <div key={item._id} className="activity-item">
-                <span className="activity-icon">{getNotifIcon(item.type)}</span>
-                <div className="activity-info">
-                  <p className="activity-text">{item.message}</p>
-                  <span className="activity-time">{getTimeAgo(item.createdAt)}</span>
+              <div 
+                key={item._id} 
+                className="activity-item" 
+                style={{ 
+                  display: 'flex', alignItems: 'flex-start', padding: '16px', 
+                  background: 'var(--bg-secondary)', borderRadius: '12px', 
+                  marginBottom: '12px', border: '1px solid var(--gray-200)',
+                  boxShadow: 'var(--shadow-sm)', transition: 'all 0.2s ease',
+                  cursor: item.link ? 'pointer' : 'default'
+                }}
+                onClick={() => item.link && navigate(item.link)}
+                onMouseOver={(e) => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = 'var(--shadow-md)'; }}
+                onMouseOut={(e) => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = 'var(--shadow-sm)'; }}
+              >
+                <div className="activity-icon-wrapper" style={{ 
+                  background: getNotifColor(item.type).bg, 
+                  color: getNotifColor(item.type).text,
+                  width: '42px', height: '42px', borderRadius: '50%',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  fontSize: '1.2rem', marginRight: '16px', flexShrink: 0
+                }}>
+                  {getNotifIcon(item.type)}
                 </div>
+                <div className="activity-info" style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                    <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: '600', color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {item.title || getNotifTitle(item.type)}
+                    </h4>
+                    <span className="activity-time" style={{ fontSize: '0.75rem', fontWeight: '500', color: 'var(--text-muted)', whiteSpace: 'nowrap', marginLeft: '10px' }}>
+                      {getTimeAgo(item.createdAt)}
+                    </span>
+                  </div>
+                  <p className="activity-text" style={{ margin: 0, fontSize: '0.95rem', color: 'var(--text-secondary)', lineHeight: '1.4' }}>
+                    {item.message}
+                  </p>
+                </div>
+                {item.link && (
+                  <div style={{ color: 'var(--green-500)', marginLeft: '15px', display: 'flex', alignItems: 'center', alignSelf: 'center' }}>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                  </div>
+                )}
               </div>
             ))
           ) : (

@@ -119,7 +119,16 @@ export default function DashboardLayout() {
     if (!socket) return;
 
     const handleNewNotification = (notif) => {
-      setNotifications(prev => [notif, ...prev]);
+      setNotifications(prev => {
+        const existingIdx = prev.findIndex(n => n._id === notif._id);
+        if (existingIdx >= 0) {
+          const updated = [...prev];
+          updated[existingIdx] = notif;
+          // Sort so updated notification jumps to top
+          return updated.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+        }
+        return [notif, ...prev];
+      });
       setToastMsg(notif.title);
     };
 
@@ -160,7 +169,7 @@ export default function DashboardLayout() {
       await axios.put(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/notifications/read-all`, {}, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
+      setNotifications([]);
     } catch (error) {
       console.error('Failed to mark all as read', error);
     }

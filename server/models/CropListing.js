@@ -56,6 +56,8 @@ const CropListingSchema = new mongoose.Schema({
 
   // Society Inspection Details
   inspectionDetails: {
+    appointmentDate: { type: String },
+    appointmentTime: { type: String },
     inspectionId: { type: String },
     procurementId: { type: String },
     inspectorName: { type: String },

@@ -2,12 +2,17 @@ import asyncHandler from 'express-async-handler';
 import Order from '../models/Order.js';
 import CropListing from '../models/CropListing.js';
 import FarmerProfile from '../models/FarmerProfile.js';
+import { createNotification } from './notificationController.js';
 
 // @desc    Buyer places a new order
 // @route   POST /api/orders
 // @access  Private/Buyer
 export const placeOrder = asyncHandler(async (req, res) => {
-  const { cropListingId, quantity, unit, totalPrice } = req.body;
+  const { 
+    cropListingId, quantity, unit, totalPrice,
+    deliveryType, deliveryAddress, state, district, taluka, pincode,
+    preferredDeliveryDate, receiverName, receiverMobile, specialInstructions, paymentMethod
+  } = req.body;
   const listing = await CropListing.findById(cropListingId);
   
   if (!listing) { res.status(404); throw new Error('Listing not found'); }
@@ -24,7 +29,18 @@ export const placeOrder = asyncHandler(async (req, res) => {
     cropListingId,
     quantity,
     unit,
-    totalPrice
+    totalPrice,
+    deliveryType,
+    deliveryAddress,
+    state,
+    district,
+    taluka,
+    pincode,
+    preferredDeliveryDate: preferredDeliveryDate || undefined,
+    receiverName,
+    receiverMobile,
+    specialInstructions,
+    paymentMethod
   });
 
   // Deduct quantity from listing
@@ -46,6 +62,24 @@ export const placeOrder = asyncHandler(async (req, res) => {
   if (populatedOrder) {
     if (populatedOrder.societyId) req.app.get('io').to(populatedOrder.societyId.toString()).emit('new_order', populatedOrder);
     if (populatedOrder.buyerId) req.app.get('io').to(populatedOrder.buyerId._id.toString()).emit('new_order', populatedOrder);
+    
+    // Create notifications
+    const buyerName = populatedOrder.buyerId?.name || 'A buyer';
+    await createNotification(
+      listing.userId,
+      'order_placed',
+      'Crop Ordered',
+      `Your listing for ${listing.cropName} has received a new order of ${quantity} ${unit} from ${buyerName}.`,
+      '/farmer/orders'
+    );
+    
+    await createNotification(
+      populatedOrder.societyId,
+      'order_placed',
+      'New Order Received',
+      `A buyer has placed an order for ${quantity} ${unit} of ${listing.cropName}.`,
+      '/society/orders'
+    );
   }
 
   res.status(201).json(order);
@@ -107,6 +141,27 @@ export const updateOrderStatus = asyncHandler(async (req, res) => {
   if (populatedOrder) {
     if (populatedOrder.buyerId) req.app.get('io').to(populatedOrder.buyerId._id.toString()).emit('order_updated', populatedOrder);
     if (populatedOrder.societyId) req.app.get('io').to(populatedOrder.societyId.toString()).emit('order_updated', populatedOrder);
+    
+    // Notifications
+    const readableStatus = status.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+    
+    await createNotification(
+      populatedOrder.buyerId._id,
+      'order_update',
+      'Order Status Updated',
+      `Your order for ${populatedOrder.cropListingId?.cropName || 'crop'} is now: ${readableStatus}.`,
+      '/buyer/orders'
+    );
+    
+    if (populatedOrder.cropListingId?.userId) {
+      await createNotification(
+        populatedOrder.cropListingId.userId,
+        'order_update',
+        'Crop Order Status',
+        `The order for your ${populatedOrder.cropListingId.cropName} is now: ${readableStatus}.`,
+        '/farmer/orders'
+      );
+    }
   }
 
   res.json(order);
@@ -124,6 +179,15 @@ export const processPayment = asyncHandler(async (req, res) => {
     order.paymentDetails.buyerToSocietyStatus = 'completed';
     order.paymentDetails.buyerToSocietyDate = new Date();
     order.status = 'buyer_paid_society';
+    
+    // Notify Society
+    await createNotification(
+      order.societyId,
+      'payment_received',
+      'Payment Received',
+      `You received payment for Order #${order._id.toString().slice(-6)}.`,
+      '/society/orders'
+    );
   } else if (paymentType === 'societyToFarmer') {
     order.paymentDetails.societyToFarmerStatus = 'completed';
     order.paymentDetails.societyToFarmerDate = new Date();
@@ -141,6 +205,15 @@ export const processPayment = asyncHandler(async (req, res) => {
       // Emit listing updated to Farmer and Society
       req.app.get('io').to(listing.userId.toString()).emit('listing_updated', listing);
       req.app.get('io').to(listing.societyId.toString()).emit('listing_updated', listing);
+      
+      // Notify Farmer
+      await createNotification(
+        listing.userId,
+        'payment_received',
+        'Payment Received',
+        `Society has released payment for your sold ${listing.cropName}.`,
+        '/farmer/orders'
+      );
     }
   }
 
@@ -161,4 +234,35 @@ export const processPayment = asyncHandler(async (req, res) => {
   }
 
   res.json(order);
+});
+
+// @desc    Get order details for public tracking page
+// @route   GET /api/orders/:id/track
+// @access  Public
+export const getOrderForTracking = asyncHandler(async (req, res) => {
+  const order = await Order.findById(req.params.id)
+    .populate('societyId', 'name district state')
+    .populate('buyerId', 'name')
+    .populate('cropListingId', 'cropName cropCategory qualityGrade');
+
+  if (order) {
+    // Return only non-sensitive fields
+    res.status(200).json({
+      _id: order._id,
+      status: order.status,
+      quantity: order.quantity,
+      unit: order.unit,
+      createdAt: order.createdAt,
+      cropListing: order.cropListingId,
+      society: order.societyId,
+      buyer: { name: order.buyerId?.name || 'Buyer' },
+      transportationDetails: order.transportationDetails,
+      deliveryAddress: order.deliveryAddress,
+      district: order.district,
+      state: order.state
+    });
+  } else {
+    res.status(404);
+    throw new Error('Order not found');
+  }
 });

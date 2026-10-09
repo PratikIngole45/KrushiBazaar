@@ -6,7 +6,7 @@ import './AIChatbot.css';
 export default function AIChatbot({ externalPrompt, externalOpenState, onCloseExternal }) {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([
-    { sender: 'ai', text: 'Hello! I am KrushiMitra AI. How can I help you with your farming or pricing today?' }
+    { sender: 'ai', text: 'Hello! I am your AI Assistant. How can I help you with your farming or pricing today?' }
   ]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -219,14 +219,14 @@ export default function AIChatbot({ externalPrompt, externalOpenState, onCloseEx
       {!isOpen && (
         <button className="chatbot-toggle-btn" onClick={() => setIsOpen(true)}>
           <span className="ai-icon">🤖</span>
-          <span className="ai-text">Ask KrushiMitra AI</span>
+          <span className="ai-text">Ask AI Assistant</span>
         </button>
       )}
 
       {isOpen && (
         <div className="chatbot-window">
           <div className="chatbot-header">
-            <h3>🤖 KrushiMitra AI</h3>
+            <h3>🤖 AI Assistant</h3>
             <button className="close-btn" onClick={handleClose}>×</button>
           </div>
           

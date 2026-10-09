@@ -150,6 +150,11 @@ export default function MyListings() {
                 <div className="listing-row-info">
                   <h4>{listing.cropName} — {listing.cropVariety}</h4>
                   <p>📍 {listing.pickupLocation?.taluka}, {listing.pickupLocation?.district} • {listing.quantity} {listing.unit}</p>
+                  {listing.inspectionDetails?.appointmentDate && (
+                    <div style={{ marginTop: '5px', fontSize: '0.8rem', background: '#eef2ff', color: '#4338ca', padding: '4px 8px', borderRadius: '4px', display: 'inline-block' }}>
+                      📅 <strong>Appointment:</strong> {new Date(listing.inspectionDetails.appointmentDate).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })} at {listing.inspectionDetails.appointmentTime}
+                    </div>
+                  )}
                 </div>
                 <div className="listing-row-price">
                   <span className="price-tag">₹{listing.expectedPrice?.toLocaleString('en-IN')}</span>

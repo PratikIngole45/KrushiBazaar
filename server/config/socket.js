@@ -128,11 +128,14 @@ export const configureSocket = (httpServer) => {
             const receiverUser = await User.findById(participantId);
             if (receiverUser) {
               const link = receiverUser.role === 'farmer' ? '/farmer/messages' : '/buyer/messages';
+              const senderRole = socket.user.role ? socket.user.role.charAt(0).toUpperCase() + socket.user.role.slice(1) : 'User';
+              const senderName = socket.user.name || socket.user.companyName || senderRole;
+              
               await createNotification(
                 receiverUser._id,
                 'message',
-                'New Message',
-                `You have received a new message.`,
+                `New Message from ${senderName} (${senderRole})`,
+                `"${text.length > 30 ? text.substring(0, 30) + '...' : text}"`,
                 link
               );
             }

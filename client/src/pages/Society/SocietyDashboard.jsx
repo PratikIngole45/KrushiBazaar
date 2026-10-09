@@ -46,6 +46,8 @@ export default function SocietyDashboard() {
   const [printLabelModal, setPrintLabelModal] = useState(null);
   
   const [transportSubTab, setTransportSubTab] = useState('assign');
+  const [viewOrderModal, setViewOrderModal] = useState(null);
+  const [paymentModal, setPaymentModal] = useState(null);
 
   useEffect(() => {
     fetchData();
@@ -222,11 +224,15 @@ export default function SocietyDashboard() {
         headers: { Authorization: `Bearer ${token}` }
       });
       
-      let baseRate = 4000;
-      let governmentMinPrice = 3800;
-      if (data && data.length > 0) {
-        baseRate = data[0].avgPrice || data[0].maxPrice || 4000;
-        governmentMinPrice = data[0].minPrice || 3800;
+      // Baseline defaults directly from the farmer's listing to support ANY crop type/unit
+      let baseRate = listing.expectedPrice || 4000;
+      let governmentMinPrice = listing.minimumPrice || Math.round(baseRate * 0.9);
+      
+      // Only override with Agmarknet market data if the listing is in Quintals 
+      // (Agmarknet only provides bulk commodity prices per quintal)
+      if (data && data.length > 0 && listing.unit === 'Quintal') {
+        baseRate = data[0].avgPrice || data[0].maxPrice || baseRate;
+        governmentMinPrice = data[0].minPrice || governmentMinPrice;
       }
 
       let gradeMultiplier = 1;
@@ -259,7 +265,7 @@ export default function SocietyDashboard() {
       
       if (calculatedPrice < governmentMinPrice && gradeToUse !== 'Rejected') {
         calculatedPrice = governmentMinPrice;
-        justification = `Your calculated price was lower due to quality deductions, but we boosted the offer to match the Government MSP (Hamibhav) of ₹${governmentMinPrice}/q to protect you.`;
+        justification = `Your calculated price was lower due to quality deductions, but we boosted the offer to match the protected minimum price of ₹${governmentMinPrice} / ${listing.unit}.`;
       }
       
       if (gradeToUse === 'Rejected') {
@@ -278,7 +284,8 @@ export default function SocietyDashboard() {
       setGradeAndPriceForm(prev => ({ ...prev, expectedPrice: calculatedPrice, priceBreakdown }));
     } catch (err) {
       console.error('Failed to calculate smart price:', err);
-      setGradeAndPriceForm(prev => ({ ...prev, expectedPrice: 4000, priceBreakdown: { finalSuggestedPrice: 4000 } }));
+      const fallbackPrice = listing.expectedPrice || 4000;
+      setGradeAndPriceForm(prev => ({ ...prev, expectedPrice: fallbackPrice, priceBreakdown: { finalSuggestedPrice: fallbackPrice } }));
     } finally {
       setCalculatingPrice(false);
     }
@@ -508,6 +515,7 @@ export default function SocietyDashboard() {
         >
           💬 Chat
         </button>
+        <button className="btn btn-outline btn-sm" onClick={() => setViewOrderModal(order)}>📋 Details</button>
         {order.status === 'placed' && (
           <>
             <button className="btn btn-primary btn-sm" onClick={() => handleOrderAction(order._id, 'status', { status: 'society_accepted' })}>Accept</button>
@@ -524,10 +532,10 @@ export default function SocietyDashboard() {
           <button className="btn btn-primary btn-sm" onClick={() => handleOrderAction(order._id, 'status', { status: 'delivered' })}>Mark Delivered</button>
         )}
         {order.status === 'delivered' && activeTab === 'payments' && (
-          <button className="btn btn-primary btn-sm" onClick={() => handleOrderAction(order._id, 'payment', { paymentType: 'buyerToSociety' })}>Confirm Payment</button>
+          <button className="btn btn-primary btn-sm" onClick={() => setPaymentModal({ order, paymentType: 'buyerToSociety' })}>Confirm Payment</button>
         )}
         {order.status === 'buyer_paid_society' && activeTab === 'payments' && (
-          <button className="btn btn-primary btn-sm" onClick={() => handleOrderAction(order._id, 'payment', { paymentType: 'societyToFarmer' })}>Settle Farmer</button>
+          <button className="btn btn-primary btn-sm" onClick={() => setPaymentModal({ order, paymentType: 'societyToFarmer' })}>Settle Farmer</button>
         )}
         {order.status === 'completed' && activeTab === 'payments' && (
           <div className="status-text status-success">✅ Transaction Settled</div>
@@ -955,7 +963,7 @@ export default function SocietyDashboard() {
                   <div><strong>Crop Name:</strong> {inspectModal.cropName}</div>
                   <div><strong>Crop Variety:</strong> {inspectModal.cropVariety || 'Standard'}</div>
                   <div><strong>Farmer Name:</strong> {inspectModal.farmerName || inspectModal.farmerId?.name || inspectModal.farmerId?.fullName || 'Verified Farmer'}</div>
-                  <div><strong>Farmer ID:</strong> {inspectModal.farmerId?.krushiId || (typeof inspectModal.farmerId === 'string' ? inspectModal.farmerId : 'FRM-XXX')}</div>
+                  <div><strong>Farmer ID:</strong> {inspectModal.userId?.krushiId || 'FRM-XXX'}</div>
                   <div><strong>Society:</strong> {user?.companyName}</div>
                   <div><strong>Society ID:</strong> {user?.krushiId}</div>
                 </div>
@@ -1199,8 +1207,8 @@ export default function SocietyDashboard() {
                   {gradeAndPriceForm.priceBreakdown && (
                     <div style={{ fontSize: '0.9rem', color: '#15803d', display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '15px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span>Live Market Rate / MSP:</span>
-                        <strong>₹{gradeAndPriceForm.priceBreakdown.baseRate}/q</strong>
+                        <span>Base Rate / Expected:</span>
+                        <strong>₹{gradeAndPriceForm.priceBreakdown.baseRate} / {gradeAndPriceModal?.unit || 'Unit'}</strong>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                         <span>Grade Premium:</span>
@@ -1219,7 +1227,7 @@ export default function SocietyDashboard() {
                       
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.2rem', fontWeight: 'bold' }}>
                         <span>Suggested Offer:</span>
-                        <span>₹{gradeAndPriceForm.priceBreakdown.finalSuggestedPrice} / Quintal</span>
+                        <span>₹{gradeAndPriceForm.priceBreakdown.finalSuggestedPrice} / {gradeAndPriceModal?.unit || 'Unit'}</span>
                       </div>
                       
                       {gradeAndPriceForm.priceBreakdown.justificationText && (
@@ -1422,6 +1430,158 @@ export default function SocietyDashboard() {
                 <button type="submit" className="btn btn-primary">Assign & Save</button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Payment Processing Modal */}
+      {paymentModal && (
+        <div className="society-modal-overlay" onClick={() => setPaymentModal(null)}>
+          <div className="society-modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: '500px' }}>
+            <h2 style={{ marginBottom: '5px' }}>{paymentModal.paymentType === 'buyerToSociety' ? '💳 Confirm Buyer Payment' : '🧑‍🌾 Settle Farmer Account'}</h2>
+            <p style={{ color: '#64748b', marginBottom: '20px' }}>
+              {paymentModal.paymentType === 'buyerToSociety' 
+                ? 'Verify that the buyer has transferred the funds to your society account.' 
+                : 'Transfer the final payment to the farmer to complete this transaction.'}
+            </p>
+            
+            <div style={{ background: '#f8fafc', padding: '20px', borderRadius: '12px', border: '1px solid #e2e8f0', marginBottom: '20px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
+                <span style={{ color: '#64748b' }}>Order:</span>
+                <strong>{paymentModal.order.cropListingId?.cropName} ({paymentModal.order.quantity} {paymentModal.order.unit})</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
+                <span style={{ color: '#64748b' }}>{paymentModal.paymentType === 'buyerToSociety' ? 'From Buyer:' : 'To Farmer:'}</span>
+                <strong>
+                  {paymentModal.paymentType === 'buyerToSociety' 
+                    ? (paymentModal.order.buyerId?.name || 'Buyer') 
+                    : (paymentModal.order.cropListingId?.farmerId?.fullName || 'Farmer')}
+                </strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: '12px', borderTop: '1px dashed #cbd5e1' }}>
+                <span style={{ color: '#334155', fontWeight: 600 }}>Total Amount:</span>
+                <strong style={{ color: '#166534', fontSize: '1.2rem' }}>₹{paymentModal.order.totalPrice?.toLocaleString('en-IN')}</strong>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+              <button className="btn btn-outline" onClick={() => setPaymentModal(null)}>Cancel</button>
+              <button className="btn btn-primary" onClick={() => {
+                handleOrderAction(paymentModal.order._id, 'payment', { paymentType: paymentModal.paymentType });
+                setPaymentModal(null);
+              }}>
+                {paymentModal.paymentType === 'buyerToSociety' ? 'Confirm Payment Received' : 'Mark as Settled'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {viewOrderModal && (
+        <div className="society-modal-overlay" onClick={() => setViewOrderModal(null)}>
+          <div className="society-modal-content printable-document" onClick={e => e.stopPropagation()} style={{ maxWidth: '600px', maxHeight: '90vh', overflowY: 'auto' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', borderBottom: '1px solid #e2e8f0', paddingBottom: '15px' }}>
+              <h2 style={{ margin: 0, fontSize: '1.5rem', color: '#1e293b' }}>Order Details</h2>
+              <button className="btn-close" onClick={() => setViewOrderModal(null)} style={{ background: 'transparent', border: 'none', fontSize: '1.5rem', cursor: 'pointer' }}>&times;</button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              {/* Order Summary */}
+              <div style={{ background: '#f8fafc', padding: '15px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                <h3 style={{ margin: '0 0 10px 0', color: '#334155', fontSize: '1.2rem' }}>{viewOrderModal.cropListingId?.cropName}</h3>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                  <span style={{ color: '#64748b' }}>Quantity:</span>
+                  <strong>{viewOrderModal.quantity} {viewOrderModal.unit}</strong>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                  <span style={{ color: '#64748b' }}>Total Price:</span>
+                  <strong style={{ color: '#166534', fontSize: '1.1rem' }}>₹{viewOrderModal.totalPrice?.toLocaleString('en-IN')}</strong>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span style={{ color: '#64748b' }}>Payment Method:</span>
+                  <strong>{viewOrderModal.paymentMethod || 'Not specified'}</strong>
+                </div>
+              </div>
+
+              {/* Delivery Info */}
+              <div>
+                <h4 style={{ margin: '0 0 10px 0', color: '#334155', borderBottom: '1px solid #e2e8f0', paddingBottom: '5px' }}>Logistics & Delivery</h4>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '10px', fontSize: '0.95rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: '#64748b' }}>Type:</span>
+                    <strong>{viewOrderModal.deliveryType || 'Delivery'}</strong>
+                  </div>
+                  {viewOrderModal.deliveryType === 'Delivery' && (
+                    <>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span style={{ color: '#64748b' }}>Address:</span>
+                        <strong style={{ textAlign: 'right' }}>{viewOrderModal.deliveryAddress}<br/>{viewOrderModal.taluka ? `${viewOrderModal.taluka}, ` : ''}{viewOrderModal.district}, {viewOrderModal.state} - {viewOrderModal.pincode}</strong>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span style={{ color: '#64748b' }}>Preferred Date:</span>
+                        <strong>{viewOrderModal.preferredDeliveryDate ? new Date(viewOrderModal.preferredDeliveryDate).toLocaleDateString('en-IN') : 'As soon as possible'}</strong>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {/* Receiver Info */}
+              <div>
+                <h4 style={{ margin: '0 0 10px 0', color: '#334155', borderBottom: '1px solid #e2e8f0', paddingBottom: '5px' }}>Receiver Contact</h4>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '10px', fontSize: '0.95rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: '#64748b' }}>Name:</span>
+                    <strong>{viewOrderModal.receiverName || viewOrderModal.buyerId?.name || 'Not provided'}</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: '#64748b' }}>Mobile:</span>
+                    <strong>{viewOrderModal.receiverMobile || viewOrderModal.buyerId?.mobileNumber || 'Not provided'}</strong>
+                  </div>
+                </div>
+              </div>
+
+              {/* Transportation Details (If assigned) */}
+              {viewOrderModal.transportationDetails?.partnerName && (
+                <div>
+                  <h4 style={{ margin: '0 0 10px 0', color: '#334155', borderBottom: '1px solid #e2e8f0', paddingBottom: '5px' }}>Assigned Transport</h4>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '10px', fontSize: '0.95rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: '#64748b' }}>Partner/Company:</span>
+                      <strong>{viewOrderModal.transportationDetails.partnerName}</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: '#64748b' }}>Vehicle Number:</span>
+                      <strong>{viewOrderModal.transportationDetails.vehicleNumber}</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: '#64748b' }}>Driver Contact:</span>
+                      <strong>{viewOrderModal.transportationDetails.driverContact}</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: '#64748b' }}>Est. Delivery:</span>
+                      <strong>{viewOrderModal.transportationDetails.estimatedDelivery ? new Date(viewOrderModal.transportationDetails.estimatedDelivery).toLocaleDateString('en-IN') : 'Pending'}</strong>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Special Instructions */}
+              {viewOrderModal.specialInstructions && (
+                <div>
+                  <h4 style={{ margin: '0 0 10px 0', color: '#334155', borderBottom: '1px solid #e2e8f0', paddingBottom: '5px' }}>Special Instructions</h4>
+                  <p style={{ background: '#fffbeb', padding: '10px', borderRadius: '4px', border: '1px solid #fde68a', fontSize: '0.9rem', color: '#92400e', margin: 0 }}>
+                    {viewOrderModal.specialInstructions}
+                  </p>
+                </div>
+              )}
+            </div>
+            
+            <div className="no-print" style={{ marginTop: '25px', display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
+              <button className="btn btn-primary" onClick={() => window.print()} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                📥 Download Document
+              </button>
+              <button className="btn btn-outline" onClick={() => setViewOrderModal(null)}>Close</button>
+            </div>
           </div>
         </div>
       )}

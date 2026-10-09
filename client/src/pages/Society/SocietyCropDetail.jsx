@@ -16,6 +16,9 @@ export default function SocietyCropDetail() {
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [showProcureModal, setShowProcureModal] = useState(false);
   const [procureLoading, setProcureLoading] = useState(false);
+  const [appointmentDate, setAppointmentDate] = useState('');
+  const [appointmentTime, setAppointmentTime] = useState('');
+  const [slotData, setSlotData] = useState([]);
   const [toast, setToast] = useState(null);
   const navigate = useNavigate();
 
@@ -39,10 +42,33 @@ export default function SocietyCropDetail() {
     fetchListing();
   }, [id]);
 
+  useEffect(() => {
+    if (!appointmentDate || !user) return;
+    const fetchSlots = async () => {
+      try {
+        const { data } = await axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/listings/procurement/queue`, {
+          headers: { Authorization: `Bearer ${user.token}` }
+        });
+        const booked = data.filter(d => d.inspectionDetails?.appointmentDate === appointmentDate);
+        setSlotData(booked);
+      } catch(err) {
+        console.error("Failed to fetch slots", err);
+      }
+    };
+    fetchSlots();
+  }, [appointmentDate, user]);
+
   const handleProcure = async () => {
+    if (!appointmentDate || !appointmentTime) {
+      showToast('Please select an appointment date and time.', 'error');
+      return;
+    }
     setProcureLoading(true);
     try {
-      await axios.put(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/listings/${id}/society-request`, {}, {
+      await axios.put(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/listings/${id}/society-request`, {
+        appointmentDate,
+        appointmentTime
+      }, {
         headers: { Authorization: `Bearer ${user.token}` }
       });
       setShowProcureModal(false);
@@ -273,6 +299,84 @@ export default function SocietyCropDetail() {
             </p>
             <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '10px', padding: '12px 16px', marginBottom: '20px', textAlign: 'left', fontSize: '0.85rem', color: '#92400e', lineHeight: '1.5' }}>
               <strong>⚠️ Note:</strong> The farmer's expected price is <strong>₹{listing.expectedPrice?.toLocaleString('en-IN')}/{listing.unit}</strong>. The final price will be determined after quality inspection and grading at the society — it may increase or decrease based on quality.
+            </div>
+            
+            <div style={{ textAlign: 'left', marginBottom: '20px' }}>
+              <h4 style={{ margin: '0 0 10px 0', fontSize: '0.95rem', color: 'var(--text-primary)' }}>Select Delivery Date & Slot</h4>
+              <p style={{ margin: '0 0 16px 0', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Pick a date to see available warehouse slots. Max 5 farmers per slot.</p>
+              
+              <div style={{ marginBottom: '16px' }}>
+                <input 
+                  type="date" 
+                  value={appointmentDate}
+                  onChange={(e) => { setAppointmentDate(e.target.value); setAppointmentTime(''); }}
+                  min={new Date().toISOString().split('T')[0]}
+                  className="form-control"
+                  style={{ width: '100%', padding: '12px', borderRadius: '10px', border: '1px solid #cbd5e1', fontWeight: '500', fontSize: '1rem', color: 'var(--primary-color)' }}
+                  required
+                />
+              </div>
+
+              {appointmentDate && (
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  {[
+                    { id: '09:00 AM - 11:00 AM', label: 'Morning', time: '09:00 - 11:00 AM' },
+                    { id: '11:00 AM - 01:00 PM', label: 'Midday', time: '11:00 - 01:00 PM' },
+                    { id: '02:00 PM - 04:00 PM', label: 'Afternoon', time: '02:00 - 04:00 PM' },
+                    { id: '04:00 PM - 06:00 PM', label: 'Evening', time: '04:00 - 06:00 PM' }
+                  ].map(slot => {
+                    const bookedCount = slotData.filter(d => d.inspectionDetails?.appointmentTime === slot.id).length;
+                    const maxCapacity = 5;
+                    const isFull = bookedCount >= maxCapacity;
+                    const isSelected = appointmentTime === slot.id;
+                    
+                    let bg = '#f8fafc', border = '#e2e8f0', color = '#334155';
+                    if (isFull) { bg = '#fef2f2'; border = '#fecaca'; color = '#ef4444'; }
+                    else if (isSelected) { bg = 'var(--primary-color)'; border = 'var(--primary-color)'; color = '#fff'; }
+                    
+                    return (
+                      <div 
+                        key={slot.id}
+                        onClick={() => !isFull && setAppointmentTime(slot.id)}
+                        style={{
+                          background: bg,
+                          border: `2px solid ${border}`,
+                          borderRadius: '12px',
+                          padding: '12px',
+                          cursor: isFull ? 'not-allowed' : 'pointer',
+                          transition: 'all 0.2s',
+                          opacity: isFull ? 0.6 : 1,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          position: 'relative'
+                        }}
+                      >
+                        {isSelected && <span style={{ position: 'absolute', top: '-8px', right: '-8px', background: '#fff', borderRadius: '50%', padding: '2px', color: 'var(--primary-color)' }}>✅</span>}
+                        <strong style={{ fontSize: '0.9rem', color: color }}>{slot.label}</strong>
+                        <span style={{ fontSize: '0.75rem', color: isSelected ? '#e0f2fe' : '#64748b', marginBottom: '6px' }}>{slot.time}</span>
+                        
+                        {/* Visual Capacity Bar */}
+                        <div style={{ width: '100%', height: '6px', background: isSelected ? 'rgba(255,255,255,0.3)' : '#e2e8f0', borderRadius: '4px', overflow: 'hidden' }}>
+                          <div style={{ 
+                            height: '100%', 
+                            width: `${(bookedCount / maxCapacity) * 100}%`, 
+                            background: isFull ? '#ef4444' : isSelected ? '#fff' : (bookedCount > 2 ? '#f59e0b' : '#10b981')
+                          }}></div>
+                        </div>
+                        <span style={{ fontSize: '0.7rem', color: isSelected ? '#e0f2fe' : '#94a3b8', marginTop: '4px' }}>
+                          {isFull ? 'Fully Booked' : `${maxCapacity - bookedCount} slots left`}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              {!appointmentDate && (
+                <div style={{ textAlign: 'center', padding: '20px', background: '#f8fafc', borderRadius: '10px', border: '1px dashed #cbd5e1', color: '#94a3b8', fontSize: '0.9rem' }}>
+                  Please select a date above to view available time slots.
+                </div>
+              )}
             </div>
             <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
               <button

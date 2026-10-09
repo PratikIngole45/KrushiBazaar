@@ -58,11 +58,12 @@ export const createOffer = asyncHandler(async (req, res) => {
   // Notify the farmer (need userId, not profileId)
   const farmerProfileForNotif = await FarmerProfile.findById(listing.farmerId);
   if (farmerProfileForNotif) {
+    const buyerName = buyerProfile.fullName || 'A buyer';
     await createNotification(
       farmerProfileForNotif.userId,
       'offer',
-      'New Offer Received',
-      `You received a new offer of ₹${offeredPrice} for your ${listing.cropName} listing.`,
+      `New Offer from ${buyerName}`,
+      `You received an offer of ₹${offeredPrice} for your ${listing.cropName} (${quantity} ${listing.unit}).`,
       '/farmer/offers'
     );
   }
@@ -225,6 +226,8 @@ export const getTransactions = asyncHandler(async (req, res) => {
   } else {
     return res.status(403).json({ message: 'Not authorized' });
   }
+
+  mappedTransactions.sort((a, b) => new Date(b.dealDate) - new Date(a.dealDate));
 
   res.json(mappedTransactions);
 });

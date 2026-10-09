@@ -211,46 +211,132 @@ export const getDashboardInsight = asyncHandler(async (req, res) => {
     }
   }
 
-  let bestTrend = null;
-  let maxChangePercent = -1;
-
-  marketPrices.forEach(mp => {
-    // Calculate percentage jump
-    const percent = mp.priceChange > 0 ? (mp.priceChange / (mp.avgPrice - mp.priceChange)) * 100 : 0;
-
-    if (percent > maxChangePercent && mp.trend === 'up') {
-      maxChangePercent = percent;
-      bestTrend = mp;
-    }
-  });
-
-  let marketInsight = null;
-  if (bestTrend) {
-    const percentChange = ((bestTrend.priceChange / (bestTrend.avgPrice - bestTrend.priceChange)) * 100).toFixed(1);
-    marketInsight = {
-      title: `Best Time to Sell ${bestTrend.cropName}`,
-      cropName: bestTrend.cropName,
-      price: bestTrend.avgPrice,
-      trendText: `up ${percentChange}%`,
-      marketName: bestTrend.marketName,
-      message: `${bestTrend.cropName} prices at ${bestTrend.marketName} are ₹${bestTrend.avgPrice.toLocaleString('en-IN')}/Q today, up ${percentChange}% from yesterday. Based on the trend, prices are expected to remain strong this week.`
-    };
-  } else {
-    // Fallback if no trending data
-    const hasSpecificCrops = farmerCrops.size > 0;
-    const firstCrop = hasSpecificCrops ? Array.from(farmerCrops)[0] : 'Crops';
-    const firstCropCapitalized = firstCrop.charAt(0).toUpperCase() + firstCrop.slice(1);
+  // Sort all market prices by percentage change (highest first)
+  const sortedTrends = marketPrices.map(mp => {
+    // If priceChange is negative, the calculation changes slightly to reflect the original base
+    const absoluteChange = Math.abs(mp.priceChange);
+    const basePrice = mp.trend === 'up' ? mp.avgPrice - absoluteChange : mp.avgPrice + absoluteChange;
     
-    marketInsight = {
-      title: hasSpecificCrops ? `${firstCropCapitalized} Prices Stable` : `Market Prices Stable`,
-      cropName: firstCropCapitalized,
-      price: 0,
-      trendText: `stable`,
-      marketName: farmerState,
-      message: hasSpecificCrops 
-        ? `Prices for your tracked crops across ${farmerState} are currently stable. We'll alert you here when we detect a significant positive price trend.`
-        : `Prices across ${farmerState} are currently stable. We'll alert you here when we detect a significant positive price trend for crops in your area.`
+    // Calculate signed percentage change for sorting (positive for up, negative for down)
+    const rawPercentChange = basePrice > 0 ? (absoluteChange / basePrice) * 100 : 0;
+    const signedPercentChange = mp.trend === 'up' ? rawPercentChange : -rawPercentChange;
+    
+    return {
+      cropName: mp.cropName,
+      avgPrice: mp.avgPrice,
+      priceChange: mp.priceChange,
+      trend: rawPercentChange === 0 ? 'stable' : mp.trend,
+      marketName: mp.marketName,
+      state: mp.state,
+      percentChange: rawPercentChange, // Keep positive for display
+      sortScore: signedPercentChange // Use signed for sorting
     };
+  }).sort((a, b) => b.sortScore - a.sortScore);
+
+  // Deduplicate by crop name so we only show the best insight per crop
+  const uniqueTrends = [];
+  const seenCrops = new Set();
+  for (const trend of sortedTrends) {
+    const cropLower = trend.cropName.toLowerCase();
+    if (!seenCrops.has(cropLower)) {
+      uniqueTrends.push(trend);
+      seenCrops.add(cropLower);
+    }
+  }
+
+  let marketInsights = [];
+  
+  if (uniqueTrends.length > 0) {
+    // Only take the top 3 to avoid cluttering the dashboard
+    marketInsights = uniqueTrends.slice(0, 3).map(trend => {
+      const percentStr = trend.percentChange.toFixed(1);
+      const isUp = trend.trend === 'up';
+      const isStable = trend.trend === 'stable';
+      
+      let title = isUp ? `Best Time to Sell ${trend.cropName}` : `${trend.cropName} Prices are Down`;
+      let trendText = isUp ? `up ${percentStr}%` : `down ${percentStr}%`;
+      
+      if (isStable) {
+        title = `${trend.cropName} Prices Stable`;
+        trendText = `stable`;
+      }
+      
+      return {
+        title,
+        cropName: trend.cropName,
+        price: trend.avgPrice,
+        trendText,
+        isUp: isUp || isStable,
+        isStable,
+        marketName: trend.marketName || trend.state,
+        message: `${trend.cropName} prices at ${trend.marketName || trend.state} are ₹${trend.avgPrice.toLocaleString('en-IN')}/Q today${isStable ? '.' : `, ${isUp ? 'up' : 'down'} ${percentStr}% from yesterday.`}`
+      };
+    });
+
+    // Add missing crops from farmerCrops that didn't have data
+    if (marketInsights.length < 3 && farmerCrops.size > 0) {
+      for (const missingCrop of farmerCrops) {
+        if (marketInsights.length >= 3) break;
+        
+        let isFound = false;
+        const missingCropRegex = new RegExp(escapeRegex(missingCrop), 'i');
+        for (const foundInsight of marketInsights) {
+          if (missingCropRegex.test(foundInsight.cropName)) {
+            isFound = true;
+            break;
+          }
+        }
+        
+        if (!isFound) {
+          const capitalized = missingCrop.charAt(0).toUpperCase() + missingCrop.slice(1);
+          marketInsights.push({
+            title: `${capitalized} Prices Stable`,
+            cropName: capitalized,
+            price: 0,
+            trendText: `stable`,
+            isUp: true,
+            isStable: true,
+            marketName: farmerState,
+            message: `Prices for ${capitalized} in ${farmerState} are currently stable with no major fluctuations detected.`
+          });
+        }
+      }
+    }
+    
+  } else {
+    // Fallback if no trending data at all
+    const hasSpecificCrops = farmerCrops.size > 0;
+    
+    if (hasSpecificCrops) {
+      // Create a stable insight for each tracked crop (up to 3)
+      let count = 0;
+      for (const crop of farmerCrops) {
+        if (count >= 3) break;
+        const capitalized = crop.charAt(0).toUpperCase() + crop.slice(1);
+        marketInsights.push({
+          title: `${capitalized} Prices Stable`,
+          cropName: capitalized,
+          price: 0,
+          trendText: `stable`,
+          isUp: true,
+          isStable: true,
+          marketName: farmerState,
+          message: `Prices for ${capitalized} in ${farmerState} are currently stable with no major fluctuations detected.`
+        });
+        count++;
+      }
+    } else {
+      marketInsights = [{
+        title: `Market Prices Stable`,
+        cropName: 'Crops',
+        price: 0,
+        trendText: `stable`,
+        isUp: true,
+        isStable: true,
+        marketName: farmerState,
+        message: `Prices across ${farmerState} are currently stable. We'll alert you here when we detect a significant positive price trend for crops in your area.`
+      }];
+    }
   }
 
   // 2. Buyer Demand Alert
@@ -318,7 +404,7 @@ export const getDashboardInsight = asyncHandler(async (req, res) => {
   }
 
   res.status(200).json({
-    marketInsight,
+    marketInsights,
     demandAlert,
     schemeTicker,
     plantingAdvisory,

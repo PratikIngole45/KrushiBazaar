@@ -1,6 +1,7 @@
 import asyncHandler from 'express-async-handler';
 import CropListing from '../models/CropListing.js';
 import FarmerProfile from '../models/FarmerProfile.js';
+import { createNotification } from './notificationController.js';
 
 // @desc    Create a new crop listing
 // @route   POST /api/listings
@@ -198,6 +199,7 @@ const getProcurementQueue = asyncHandler(async (req, res) => {
     ]
   })
     .populate('farmerId', 'fullName address contactNumber profileImage')
+    .populate('userId', 'krushiId')
     .sort({ updatedAt: -1 });
 
   res.json(listings);
@@ -210,12 +212,30 @@ const sendProcurementRequest = asyncHandler(async (req, res) => {
   const listing = await CropListing.findById(req.params.id);
   if (!listing) { res.status(404); throw new Error('Listing not found'); }
   
+  const { appointmentDate, appointmentTime } = req.body;
+  
   listing.status = 'society_requested';
   listing.societyId = req.user._id;
+  listing.inspectionDetails = {
+    ...listing.inspectionDetails,
+    appointmentDate,
+    appointmentTime
+  };
   await listing.save();
 
   // Emit real-time update to the farmer
   req.app.get('io').to(listing.userId.toString()).emit('listing_updated', listing);
+
+  // Notify farmer
+  const dateObj = new Date(appointmentDate);
+  const formattedDate = dateObj.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+  await createNotification(
+    listing.userId,
+    'listing_update',
+    'Procurement Requested',
+    `Society has requested procurement for your ${listing.cropName}. Appointment: ${formattedDate} at ${appointmentTime}.`,
+    '/farmer/listings'
+  );
 
   res.json(listing);
 });
@@ -276,6 +296,16 @@ const gradeAndPriceCrop = asyncHandler(async (req, res) => {
   // Emit to society for cross-tab sync
   req.app.get('io').to(req.user._id.toString()).emit('listing_updated', listing);
 
+  // Notify farmer
+  const statusStr = qualityGrade === 'Rejected' ? 'Rejected' : 'Graded';
+  await createNotification(
+    listing.userId,
+    'listing_update',
+    `Crop ${statusStr}`,
+    `Your ${listing.cropName} was ${statusStr.toLowerCase()} with quality: ${qualityGrade}.`,
+    '/farmer/listings'
+  );
+
   res.json(listing);
 });
 
@@ -300,6 +330,15 @@ const sendFinalOffer = asyncHandler(async (req, res) => {
   // Emit to society for cross-tab sync
   req.app.get('io').to(req.user._id.toString()).emit('listing_updated', listing);
 
+  // Notify farmer
+  await createNotification(
+    listing.userId,
+    'listing_update',
+    'Society Offer Received',
+    `Society has offered ₹${expectedPrice} for your ${listing.cropName}.`,
+    '/farmer/listings'
+  );
+
   res.json(listing);
 });
 
@@ -317,6 +356,15 @@ const farmerRespondToOffer = asyncHandler(async (req, res) => {
   // Emit real-time update to the society
   if (listing.societyId) {
     req.app.get('io').to(listing.societyId.toString()).emit('listing_updated', listing);
+    
+    const actionStr = action === 'accept' ? 'accepted' : 'rejected';
+    await createNotification(
+      listing.societyId,
+      'listing_update',
+      `Farmer ${actionStr.charAt(0).toUpperCase() + actionStr.slice(1)} Offer`,
+      `Farmer ${actionStr} your price offer for ${listing.cropName}.`,
+      '/society/procurement'
+    );
   }
 
   res.json(listing);

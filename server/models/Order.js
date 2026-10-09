@@ -9,6 +9,22 @@ const OrderSchema = new mongoose.Schema({
   unit: { type: String, required: true },
   totalPrice: { type: Number, required: true },
   
+  // Logistics & Delivery Information
+  deliveryType: { type: String, enum: ['Delivery', 'Self Pickup'], default: 'Delivery' },
+  deliveryAddress: { type: String },
+  state: { type: String },
+  district: { type: String },
+  taluka: { type: String },
+  pincode: { type: String },
+  preferredDeliveryDate: { type: Date },
+  
+  // Receiver Details
+  receiverName: { type: String },
+  receiverMobile: { type: String },
+  
+  specialInstructions: { type: String },
+  paymentMethod: { type: String },
+  
   status: {
     type: String,
     enum: [

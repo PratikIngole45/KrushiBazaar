@@ -8,6 +8,7 @@ export default function MyOrders() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [viewOrderModal, setViewOrderModal] = useState(null);
 
   useEffect(() => {
     fetchOrders();
@@ -132,6 +133,11 @@ export default function MyOrders() {
                     {order.status.toUpperCase().replace(/_/g, ' ')}
                 </span>
                 
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button className="btn btn-outline btn-sm" onClick={() => setViewOrderModal(order)}>📋 Details</button>
+                  <Link to={`/track/${order._id}`} className="btn btn-primary btn-sm" target="_blank" rel="noopener noreferrer">📍 Track</Link>
+                </div>
+
                 {['delivered', 'buyer_paid_society', 'completed'].includes(order.status) && (
                   <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '10px' }}>
                     <p style={{ fontSize: '0.9rem', color: 'var(--green-700)', fontWeight: '700', margin: 0, background: 'rgba(34, 197, 94, 0.1)', padding: '4px 12px', borderRadius: '50px' }}>
@@ -142,6 +148,102 @@ export default function MyOrders() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {viewOrderModal && (
+        <div className="modal-overlay" onClick={() => setViewOrderModal(null)} style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div className="modal-content printable-document" onClick={e => e.stopPropagation()} style={{ background: '#fff', padding: '30px', borderRadius: '16px', width: '90%', maxWidth: '600px', maxHeight: '90vh', overflowY: 'auto' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', borderBottom: '1px solid #e2e8f0', paddingBottom: '15px' }}>
+              <h2 style={{ margin: 0, fontSize: '1.5rem', color: '#1e293b' }}>Order Details</h2>
+              <button onClick={() => setViewOrderModal(null)} style={{ background: 'transparent', border: 'none', fontSize: '1.5rem', cursor: 'pointer' }}>&times;</button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              <div style={{ background: '#f8fafc', padding: '15px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                <h3 style={{ margin: '0 0 10px 0', color: '#334155', fontSize: '1.2rem' }}>{viewOrderModal.cropListingId?.cropName}</h3>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                  <span style={{ color: '#64748b' }}>Quantity:</span>
+                  <strong>{viewOrderModal.quantity} {viewOrderModal.unit}</strong>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                  <span style={{ color: '#64748b' }}>Total Price:</span>
+                  <strong style={{ color: '#166534', fontSize: '1.1rem' }}>₹{viewOrderModal.totalPrice?.toLocaleString('en-IN')}</strong>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span style={{ color: '#64748b' }}>Payment Method:</span>
+                  <strong>{viewOrderModal.paymentMethod || 'Not specified'}</strong>
+                </div>
+              </div>
+
+              <div>
+                <h4 style={{ margin: '0 0 10px 0', color: '#334155', borderBottom: '1px solid #e2e8f0', paddingBottom: '5px' }}>Logistics & Delivery</h4>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '10px', fontSize: '0.95rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: '#64748b' }}>Type:</span>
+                    <strong>{viewOrderModal.deliveryType || 'Delivery'}</strong>
+                  </div>
+                  {viewOrderModal.deliveryType === 'Delivery' && (
+                    <>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span style={{ color: '#64748b' }}>Address:</span>
+                        <strong style={{ textAlign: 'right' }}>{viewOrderModal.deliveryAddress}<br/>{viewOrderModal.taluka ? `${viewOrderModal.taluka}, ` : ''}{viewOrderModal.district}, {viewOrderModal.state} - {viewOrderModal.pincode}</strong>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span style={{ color: '#64748b' }}>Preferred Date:</span>
+                        <strong>{viewOrderModal.preferredDeliveryDate ? new Date(viewOrderModal.preferredDeliveryDate).toLocaleDateString('en-IN') : 'As soon as possible'}</strong>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <h4 style={{ margin: '0 0 10px 0', color: '#334155', borderBottom: '1px solid #e2e8f0', paddingBottom: '5px' }}>Receiver Contact</h4>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '10px', fontSize: '0.95rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: '#64748b' }}>Name:</span>
+                    <strong>{viewOrderModal.receiverName || viewOrderModal.buyerId?.name || 'Not provided'}</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: '#64748b' }}>Mobile:</span>
+                    <strong>{viewOrderModal.receiverMobile || viewOrderModal.buyerId?.mobileNumber || 'Not provided'}</strong>
+                  </div>
+                </div>
+              </div>
+
+              {viewOrderModal.transportationDetails?.partnerName && (
+                <div>
+                  <h4 style={{ margin: '0 0 10px 0', color: '#334155', borderBottom: '1px solid #e2e8f0', paddingBottom: '5px' }}>Assigned Transport</h4>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '10px', fontSize: '0.95rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: '#64748b' }}>Partner/Company:</span>
+                      <strong>{viewOrderModal.transportationDetails.partnerName}</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: '#64748b' }}>Vehicle Number:</span>
+                      <strong>{viewOrderModal.transportationDetails.vehicleNumber}</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: '#64748b' }}>Driver Contact:</span>
+                      <strong>{viewOrderModal.transportationDetails.driverContact}</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: '#64748b' }}>Est. Delivery:</span>
+                      <strong>{viewOrderModal.transportationDetails.estimatedDelivery ? new Date(viewOrderModal.transportationDetails.estimatedDelivery).toLocaleDateString('en-IN') : 'Pending'}</strong>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+            
+            <div className="no-print" style={{ marginTop: '25px', display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
+              <button className="btn btn-primary" onClick={() => window.print()} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                📥 Download Document
+              </button>
+              <button className="btn btn-outline" onClick={() => setViewOrderModal(null)}>Close</button>
+            </div>
+          </div>
         </div>
       )}
     </div>
