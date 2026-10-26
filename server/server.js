@@ -61,8 +61,13 @@ setIO(io);
 
 // ─── Security Middleware ──────────────────────────────────────
 
+// Explicitly disable X-Powered-By header to avoid tech stack disclosure
+app.disable('x-powered-by');
+
 // Helmet: Set security HTTP headers (CSP, HSTS, X-Frame-Options, etc.)
-app.use(helmet());
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: 'cross-origin' }
+}));
 
 // Rate Limiting: Prevent DDoS and Brute Force attacks
 const limiter = rateLimit({
@@ -71,10 +76,29 @@ const limiter = rateLimit({
   message: 'Too many requests from this IP, please try again later.'
 });
 app.use('/api', limiter);
+
+// Strict Rate Limiting for Authentication endpoints (prevent credential stuffing & OTP brute-force)
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 30, // limit each IP to 30 auth requests per 15 mins
+  message: 'Too many authentication attempts from this IP, please try again after 15 minutes.',
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+app.use('/api/auth/login', authLimiter);
+app.use('/api/auth/send-otp', authLimiter);
+app.use('/api/auth/resend-otp', authLimiter);
+app.use('/api/auth/verify-otp', authLimiter);
+app.use('/api/auth/forgot-password', authLimiter);
+app.use('/api/auth/verify-reset-otp', authLimiter);
+app.use('/api/auth/reset-password', authLimiter);
+
 // CORS: Restrict to known origins only
 const allowedOrigins = [
   'http://localhost:5173',
   'http://127.0.0.1:5173',
+  'http://localhost:5174',
+  'http://127.0.0.1:5174',
 ];
 if (process.env.FRONTEND_URL) {
   const envOrigins = process.env.FRONTEND_URL.split(',').map(url => url.trim().replace(/\/$/, ''));
@@ -97,6 +121,17 @@ app.use(cors({
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ limit: '5mb', extended: true }));
 
+// Data Sanitization against NoSQL query injection (strips keys with $ and . in-place, compatible with Express 5)
+app.use((req, res, next) => {
+  if (req.body && typeof req.body === 'object') mongoSanitize.sanitize(req.body);
+  if (req.params && typeof req.params === 'object') mongoSanitize.sanitize(req.params);
+  if (req.query && typeof req.query === 'object') mongoSanitize.sanitize(req.query);
+  next();
+});
+
+// Prevent HTTP Parameter Pollution
+app.use(hpp());
+
 // HTTP request logging (dev mode: colored concise output; production: combined format)
 if (process.env.NODE_ENV === 'development') {
   app.use(morgan('dev'));
@@ -112,6 +147,7 @@ app.get('/', (req, res) => {
 // Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/listings', cropListingRoutes);
+app.use('/api/crops', cropListingRoutes);
 app.use('/api/market-prices', marketPriceRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/offers', offerRoutes);

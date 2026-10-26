@@ -16,6 +16,7 @@
   gap: var(--space-4);
   padding: var(--space-4) var(--space-5);
 }
+
 .listing-row:hover {
   transform: none;
   box-shadow: var(--shadow-md);
@@ -37,10 +38,12 @@
   flex: 1;
   min-width: 0;
 }
+
 .listing-row-info h4 {
   font-size: 0.95rem;
   margin-bottom: 2px;
 }
+
 .listing-row-info p {
   font-size: 0.8rem;
   color: var(--text-secondary);
@@ -84,6 +87,7 @@
   color: #3b82f6;
   background-color: #eff6ff;
 }
+
 .btn-action.edit:hover {
   background-color: #dbeafe;
 }
@@ -92,6 +96,7 @@
   color: #ef4444;
   background-color: #fef2f2;
 }
+
 .btn-action.delete:hover {
   background-color: #fee2e2;
 }
@@ -101,7 +106,9 @@
     flex-wrap: wrap;
     gap: var(--space-3);
   }
-  .listing-row-stats, .listing-row-actions {
+
+  .listing-row-stats,
+  .listing-row-actions {
     width: 100%;
     justify-content: flex-end;
   }
@@ -182,8 +189,15 @@
 }
 
 @keyframes slideUp {
-  0% { opacity: 0; transform: translateY(20px) scale(0.95); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
+  0% {
+    opacity: 0;
+    transform: translateY(20px) scale(0.95);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 /* Empty State */
@@ -226,4 +240,483 @@
   max-width: 400px;
   line-height: 1.6;
   margin: 0;
+}
+
+/* Sticky Header for My Listings: Header + Tabs */
+.my-listings-sticky-header {
+  position: sticky;
+  top: var(--navbar-height, 64px);
+  z-index: 80;
+  background: var(--bg-primary, #f5f5f0);
+  margin-top: calc(-1 * var(--space-6));
+  margin-left: calc(-1 * var(--space-6));
+  margin-right: calc(-1 * var(--space-6));
+  padding: var(--space-4) var(--space-6) var(--space-3) var(--space-6);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+  box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.04);
+}
+
+.my-listings-sticky-header .page-header {
+  margin-bottom: var(--space-3);
+}
+
+/* Tabs Bar Styling - Strict Grid Layout, Zero Overflow / No Slider */
+.my-listings-page .tabs,
+.my-listings-sticky-header .tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  background: #ffffff;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+  margin-bottom: 0;
+  overflow: visible !important;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+  width: 100%;
+}
+
+.my-listings-page .tabs::-webkit-scrollbar,
+.my-listings-sticky-header .tabs::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+.my-listings-page .tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #475569;
+  background: transparent;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.my-listings-page .tab:hover {
+  color: #0f172a;
+  background: #f8fafc;
+}
+
+.my-listings-page .tab.active {
+  background: #f0fdf4;
+  color: #16a34a;
+  box-shadow: 0 1px 3px rgba(22, 163, 74, 0.15);
+  font-weight: 700;
+}
+
+.tab-icon {
+  font-size: 1rem;
+}
+
+.tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tab-count-badge {
+  background: #e2e8f0;
+  color: #334155;
+  padding: 2px 7px;
+  border-radius: 12px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  transition: all 0.2s ease;
+}
+
+.my-listings-page .tab.active .tab-count-badge {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+/* Activity Info Banners */
+.activity-info-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  margin-top: var(--space-4);
+  margin-bottom: var(--space-3);
+  animation: fadeIn 0.25s ease-out;
+}
+
+.activity-info-banner .banner-icon {
+  font-size: 1.8rem;
+  flex-shrink: 0;
+}
+
+.activity-info-banner .banner-text h4 {
+  margin: 0 0 3px 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.activity-info-banner .banner-text p {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.banner-appointments {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+}
+
+.banner-appointments .banner-text h4 {
+  color: #1e3a8a;
+}
+
+.banner-offers {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+}
+
+.banner-offers .banner-text h4 {
+  color: #78350f;
+}
+
+.banner-listed {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #166534;
+}
+
+.banner-listed .banner-text h4 {
+  color: #14532d;
+}
+
+.banner-processing {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #334155;
+}
+
+.banner-processing .banner-text h4 {
+  color: #0f172a;
+}
+
+/* Processing Workflow Card */
+.processing-workflow-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  background: #ffffff;
+  border-radius: 16px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  transition: all 0.25s ease;
+}
+
+.processing-workflow-card:hover {
+  border-color: #cbd5e1;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+}
+
+.processing-card-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+/* Stepper Track */
+.workflow-stepper-container {
+  padding: 16px 20px 14px 20px;
+  background: #f8fafc;
+  border-radius: 14px;
+  border: 1px solid #e2e8f0;
+}
+
+.workflow-stepper-track {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  width: 100%;
+  position: relative;
+}
+
+.workflow-step-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+  position: relative;
+  text-align: center;
+}
+
+.step-node-wrapper {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  position: relative;
+}
+
+.step-circle {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  font-weight: 700;
+  background: #ffffff;
+  border: 2px solid #cbd5e1;
+  color: #64748b;
+  margin: 0 auto;
+  z-index: 2;
+  transition: all 0.25s ease;
+}
+
+.workflow-step-item.completed .step-circle {
+  background: #16a34a;
+  border-color: #16a34a;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(22, 163, 74, 0.3);
+}
+
+.workflow-step-item.current .step-circle {
+  background: #2563eb;
+  border-color: #1d4ed8;
+  color: #ffffff;
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.2);
+  animation: pulseStep 2s infinite;
+}
+
+@keyframes pulseStep {
+  0% {
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.4);
+  }
+
+  70% {
+    box-shadow: 0 0 0 8px rgba(37, 99, 235, 0);
+  }
+
+  100% {
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0);
+  }
+}
+
+.workflow-step-item.upcoming .step-circle {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  color: #94a3b8;
+  opacity: 0.75;
+}
+
+.step-connector-line {
+  position: absolute;
+  top: 19px;
+  left: 50%;
+  width: 100%;
+  height: 3px;
+  background: #e2e8f0;
+  z-index: 1;
+}
+
+.step-connector-line.line-completed {
+  background: #16a34a;
+}
+
+.step-label-wrapper {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.step-label-title {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+.workflow-step-item.completed .step-label-title {
+  color: #16a34a;
+  font-weight: 700;
+}
+
+.workflow-step-item.current .step-label-title {
+  color: #1d4ed8;
+  font-weight: 700;
+}
+
+.step-label-desc {
+  font-size: 0.7rem;
+  color: #94a3b8;
+}
+
+/* Workflow Details Box */
+.workflow-details-box {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.workflow-details-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.milestone-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #1e293b;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.milestone-badge {
+  background: #eff6ff;
+  color: #2563eb;
+  border: 1px solid #bfdbfe;
+  padding: 3px 10px;
+  border-radius: 12px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.milestone-desc {
+  font-size: 0.85rem;
+  color: #475569;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.what-happened-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.section-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.what-happened-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.happened-chip {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.happened-key {
+  font-size: 0.7rem;
+  color: #64748b;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.happened-val {
+  font-size: 0.85rem;
+  color: #0f172a;
+  font-weight: 700;
+}
+
+.whats-next-callout {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin-top: 2px;
+}
+
+.whats-next-callout .next-icon {
+  font-size: 1.25rem;
+  flex-shrink: 0;
+}
+
+.whats-next-callout .next-text {
+  font-size: 0.84rem;
+  color: #166534;
+  line-height: 1.45;
+}
+
+/* Responsive adjustments */
+@media (max-width: 1024px) {
+  .my-listings-page .tab {
+    font-size: 0.78rem;
+    padding: 8px 4px;
+  }
+}
+
+@media (max-width: 768px) {
+  .my-listings-sticky-header {
+    margin-left: calc(-1 * var(--space-4));
+    margin-right: calc(-1 * var(--space-4));
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+
+  .my-listings-sticky-header .tabs,
+  .my-listings-page .tabs {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .processing-card-header {
+    flex-wrap: wrap;
+  }
+
+  .workflow-stepper-container {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .workflow-stepper-container::-webkit-scrollbar {
+    display: none;
+  }
+
+  .workflow-stepper-track {
+    min-width: 520px;
+  }
+}
+
+.btn-pass-details:hover {
+  background: #e0e7ff !important;
+  border-color: #a5b4fc !important;
+  transform: translateY(-1px);
+}
+
+.btn-mark-delivered:hover {
+  background: #15803d !important;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(22, 163, 74, 0.3) !important;
 }

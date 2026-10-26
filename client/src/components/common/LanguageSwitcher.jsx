@@ -21,6 +21,7 @@ export default function LanguageSwitcher() {
   useEffect(() => {
     const saved = localStorage.getItem('krushibazaar_lang') || 'en';
     setCurrentLang(saved);
+    window.dispatchEvent(new CustomEvent('app_language_changed', { detail: saved }));
     if (saved !== 'en') {
       setTimeout(() => triggerGoogleTranslate(saved), 1000);
     }
@@ -43,6 +44,7 @@ export default function LanguageSwitcher() {
     setCurrentLang(lang);
     localStorage.setItem('krushibazaar_lang', lang);
     triggerGoogleTranslate(lang);
+    window.dispatchEvent(new CustomEvent('app_language_changed', { detail: lang }));
   };
 
   return (

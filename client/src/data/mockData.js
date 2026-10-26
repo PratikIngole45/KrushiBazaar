@@ -16,7 +16,7 @@ export const cropCategories = [
 
 // Crop names by category
 export const cropsByCategory = {
-  oilseeds: ['Soybean', 'Groundnut', 'Sunflower', 'Mustard', 'Sesame', 'Linseed', 'Safflower', 'Castor'],
+  oilseeds: ['Soyabean', 'Groundnut', 'Sunflower', 'Mustard', 'Sesame', 'Linseed', 'Safflower', 'Castor'],
   cereals: ['Wheat', 'Rice', 'Jowar (Sorghum)', 'Bajra (Pearl Millet)', 'Maize', 'Ragi', 'Barley'],
   pulses: ['Tur (Pigeon Pea)', 'Moong (Green Gram)', 'Urad (Black Gram)', 'Chana (Chickpea)', 'Masoor (Lentil)', 'Matki (Moth Bean)'],
   vegetables: ['Onion', 'Tomato', 'Potato', 'Brinjal', 'Cabbage', 'Cauliflower', 'Chilli', 'Okra (Bhendi)', 'Cucumber', 'Bitter Gourd', 'Bottle Gourd', 'Drumstick', 'Coriander', 'Fenugreek'],
@@ -30,9 +30,9 @@ export const cropsByCategory = {
 
 // Mock APMC Market Prices
 export const mockMarketPrices = [
-  { id: 1, cropName: 'Soybean', variety: 'Yellow', category: 'oilseeds', marketName: 'Akot APMC', state: 'Maharashtra', district: 'Akola', minPrice: 5100, maxPrice: 5600, avgPrice: 5350, modalPrice: 5400, priceChange: 120, priceChangePercent: 2.3, trend: 'up', date: '2026-06-23' },
-  { id: 2, cropName: 'Soybean', variety: 'Yellow', category: 'oilseeds', marketName: 'Akola APMC', state: 'Maharashtra', district: 'Akola', minPrice: 5050, maxPrice: 5550, avgPrice: 5300, modalPrice: 5350, priceChange: 80, priceChangePercent: 1.5, trend: 'up', date: '2026-06-23' },
-  { id: 3, cropName: 'Soybean', variety: 'Yellow', category: 'oilseeds', marketName: 'Amravati APMC', state: 'Maharashtra', district: 'Amravati', minPrice: 5150, maxPrice: 5650, avgPrice: 5400, modalPrice: 5450, priceChange: 150, priceChangePercent: 2.9, trend: 'up', date: '2026-06-23' },
+  { id: 1, cropName: 'Soyabean', variety: 'Yellow', category: 'oilseeds', marketName: 'Akot APMC', state: 'Maharashtra', district: 'Akola', minPrice: 5100, maxPrice: 5600, avgPrice: 5350, modalPrice: 5400, priceChange: 120, priceChangePercent: 2.3, trend: 'up', date: '2026-06-23' },
+  { id: 2, cropName: 'Soyabean', variety: 'Yellow', category: 'oilseeds', marketName: 'Akola APMC', state: 'Maharashtra', district: 'Akola', minPrice: 5050, maxPrice: 5550, avgPrice: 5300, modalPrice: 5350, priceChange: 80, priceChangePercent: 1.5, trend: 'up', date: '2026-06-23' },
+  { id: 3, cropName: 'Soyabean', variety: 'Yellow', category: 'oilseeds', marketName: 'Amravati APMC', state: 'Maharashtra', district: 'Amravati', minPrice: 5150, maxPrice: 5650, avgPrice: 5400, modalPrice: 5450, priceChange: 150, priceChangePercent: 2.9, trend: 'up', date: '2026-06-23' },
   { id: 4, cropName: 'Cotton', variety: 'Long Staple', category: 'fiber', marketName: 'Akola APMC', state: 'Maharashtra', district: 'Akola', minPrice: 7200, maxPrice: 7800, avgPrice: 7500, modalPrice: 7550, priceChange: -80, priceChangePercent: -1.1, trend: 'down', date: '2026-06-23' },
   { id: 5, cropName: 'Cotton', variety: 'Medium Staple', category: 'fiber', marketName: 'Yavatmal APMC', state: 'Maharashtra', district: 'Yavatmal', minPrice: 7100, maxPrice: 7650, avgPrice: 7380, modalPrice: 7400, priceChange: 0, priceChangePercent: 0, trend: 'stable', date: '2026-06-23' },
   { id: 6, cropName: 'Wheat', variety: 'Lokwan', category: 'cereals', marketName: 'Amravati APMC', state: 'Maharashtra', district: 'Amravati', minPrice: 2800, maxPrice: 3100, avgPrice: 2950, modalPrice: 2980, priceChange: 30, priceChangePercent: 1.0, trend: 'up', date: '2026-06-23' },
@@ -66,10 +66,10 @@ export const mockCropListings = [
     farmerReviews: 12,
     farmerImage: null,
     farmerVerified: true,
-    cropName: 'Soybean',
+    cropName: 'Soyabean',
     cropCategory: 'Oilseeds',
     cropVariety: 'Yellow',
-    description: 'Fresh soybean from my farm, harvested 3 days ago. No pesticide used in last 2 weeks before harvest. Clean and sorted.',
+    description: 'Fresh soyabean from my farm, harvested 3 days ago. No pesticide used in last 2 weeks before harvest. Clean and sorted.',
     quantity: 50,
     unit: 'Quintal',
     expectedPrice: 5400,

@@ -5,8 +5,30 @@ const notFound = (req, res, next) => {
 };
 
 const errorHandler = (err, req, res, next) => {
-  // If status is 200 but we're in the error handler, it's a 500 error
-  const statusCode = res.statusCode === 200 ? 500 : res.statusCode;
+  let statusCode = res.statusCode !== 200 
+    ? res.statusCode 
+    : (err.statusCode || err.status || 500);
+
+  let message = err.message;
+
+  // Handle Mongoose Bad ObjectId / CastError (treat as 400 Bad Request)
+  if (err.name === 'CastError') {
+    statusCode = 400;
+    message = `Invalid format for field: ${err.path}`;
+  }
+
+  // Handle Mongoose Validation Errors (treat as 400 Bad Request)
+  if (err.name === 'ValidationError') {
+    statusCode = 400;
+    message = Object.values(err.errors).map(val => val.message).join(', ');
+  }
+
+  // Handle Mongoose Duplicate Key Error (treat as 400 Bad Request)
+  if (err.code === 11000) {
+    statusCode = 400;
+    message = 'Duplicate field value entered';
+  }
+
   res.status(statusCode);
 
   // In production, hide internal error messages for 500 errors
@@ -25,7 +47,7 @@ const errorHandler = (err, req, res, next) => {
   res.json({
     message: isProduction && isServerError
       ? 'Something went wrong. Please try again later.'
-      : err.message,
+      : message,
     stack: isProduction ? undefined : err.stack,
   });
 };

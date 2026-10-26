@@ -6,9 +6,15 @@ import { createNotification } from '../controllers/notificationController.js';
 import User from '../models/User.js';
 
 export const configureSocket = (httpServer) => {
-  const allowedOrigins = ['http://localhost:5173', 'http://127.0.0.1:5173'];
+  const allowedOrigins = [
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'http://localhost:5174',
+    'http://127.0.0.1:5174',
+  ];
   if (process.env.FRONTEND_URL) {
-    allowedOrigins.push(process.env.FRONTEND_URL);
+    const envOrigins = process.env.FRONTEND_URL.split(',').map(url => url.trim().replace(/\/$/, ''));
+    allowedOrigins.push(...envOrigins);
   }
 
   const io = new Server(httpServer, {

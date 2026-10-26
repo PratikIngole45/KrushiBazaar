@@ -9,7 +9,7 @@ connectDB();
 
 const cropCategories = [
   { categoryName: 'Oilseeds', categoryNameHi: 'तिलहन', categoryNameMr: 'तेलबिया', crops: [
-    { name: 'Soybean', nameHi: 'सोयाबीन', nameMr: 'सोयाबीन', varieties: ['Yellow', 'Black'], icon: '🌻', defaultUnit: 'Quintal' },
+    { name: 'Soyabean', nameHi: 'सोयाबीन', nameMr: 'सोयाबीन', varieties: ['Yellow', 'Black'], icon: '🌻', defaultUnit: 'Quintal' },
     { name: 'Groundnut', nameHi: 'मूंगफली', nameMr: 'भुईमूग', varieties: ['Bold', 'Java'], icon: '🥜', defaultUnit: 'Quintal' }
   ]},
   { categoryName: 'Cereals', categoryNameHi: 'अनाज', categoryNameMr: 'धान्य', crops: [
@@ -37,8 +37,8 @@ const cropCategories = [
 ];
 
 const mockMarketPrices = [
-  { cropName: 'Soybean', variety: 'Yellow', cropCategory: 'Oilseeds', marketName: 'Akot APMC', state: 'Maharashtra', district: 'Akola', minPrice: 5100, maxPrice: 5600, avgPrice: 5350, modalPrice: 5400, priceChange: 120, priceChangePercent: 2.3, trend: 'up', priceDate: new Date('2026-06-23') },
-  { cropName: 'Soybean', variety: 'Yellow', cropCategory: 'Oilseeds', marketName: 'Akola APMC', state: 'Maharashtra', district: 'Akola', minPrice: 5050, maxPrice: 5550, avgPrice: 5300, modalPrice: 5350, priceChange: 80, priceChangePercent: 1.5, trend: 'up', priceDate: new Date('2026-06-23') },
+  { cropName: 'Soyabean', variety: 'Yellow', cropCategory: 'Oilseeds', marketName: 'Akot APMC', state: 'Maharashtra', district: 'Akola', minPrice: 5100, maxPrice: 5600, avgPrice: 5350, modalPrice: 5400, priceChange: 120, priceChangePercent: 2.3, trend: 'up', priceDate: new Date('2026-06-23') },
+  { cropName: 'Soyabean', variety: 'Yellow', cropCategory: 'Oilseeds', marketName: 'Akola APMC', state: 'Maharashtra', district: 'Akola', minPrice: 5050, maxPrice: 5550, avgPrice: 5300, modalPrice: 5350, priceChange: 80, priceChangePercent: 1.5, trend: 'up', priceDate: new Date('2026-06-23') },
   { cropName: 'Cotton', variety: 'Long Staple', cropCategory: 'Fiber Crops', marketName: 'Akola APMC', state: 'Maharashtra', district: 'Akola', minPrice: 7200, maxPrice: 7800, avgPrice: 7500, modalPrice: 7550, priceChange: -80, priceChangePercent: -1.1, trend: 'down', priceDate: new Date('2026-06-23') },
   { cropName: 'Wheat', variety: 'Lokwan', cropCategory: 'Cereals', marketName: 'Amravati APMC', state: 'Maharashtra', district: 'Amravati', minPrice: 2800, maxPrice: 3100, avgPrice: 2950, modalPrice: 2980, priceChange: 30, priceChangePercent: 1.0, trend: 'up', priceDate: new Date('2026-06-23') },
   { cropName: 'Tur (Pigeon Pea)', variety: 'Local', cropCategory: 'Pulses', marketName: 'Latur APMC', state: 'Maharashtra', district: 'Latur', minPrice: 8500, maxPrice: 9200, avgPrice: 8850, modalPrice: 8900, priceChange: 200, priceChangePercent: 2.3, trend: 'up', priceDate: new Date('2026-06-23') },

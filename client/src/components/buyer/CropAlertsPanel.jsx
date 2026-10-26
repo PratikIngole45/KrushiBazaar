@@ -90,7 +90,7 @@ export default function CropAlertsPanel() {
             </div>
             <div>
               <label className="form-label" style={{ fontSize: '0.8rem' }}>Crop Name</label>
-              <input type="text" name="cropName" className="form-input" style={{ padding: '4px 8px', fontSize: '0.9rem' }} placeholder="e.g. Soybean" value={form.cropName} onChange={handleChange} />
+              <input type="text" name="cropName" className="form-input" style={{ padding: '4px 8px', fontSize: '0.9rem' }} placeholder="e.g. Soyabean" value={form.cropName} onChange={handleChange} />
             </div>
             <div>
               <label className="form-label" style={{ fontSize: '0.8rem' }}>Max Price (₹)</label>

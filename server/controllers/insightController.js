@@ -7,106 +7,198 @@ import CropListing from '../models/CropListing.js';
 import { escapeRegex } from '../middleware/validators.js';
 import { fetchLiveGovernmentData } from '../services/agmarknetService.js';
 
+import { getCropBenchmark, getCropSearchRegex } from '../data/cropBenchmarks.js';
+
 // @desc    Get AI price recommendation for a crop
 // @route   GET /api/insights/price-recommendation
 // @access  Private (Farmer only)
 export const getPriceRecommendation = asyncHandler(async (req, res) => {
-  const { cropName, district, state } = req.query;
+  let { 
+    cropName, 
+    cropCategory, 
+    district, 
+    state, 
+    qualityGrade, 
+    isOrganic, 
+    moisturePercentage 
+  } = req.query;
 
   if (!cropName) {
     res.status(400);
     throw new Error('Crop name is required');
   }
 
-  // Fetch live government data first
-  const liveGovData = await fetchLiveGovernmentData({
-    commodity: cropName,
-    district: district,
-    state: state
-  });
+  // 1. Resolve farmer district/state from profile if not provided in query
+  if ((!district || !state) && req.user) {
+    try {
+      const farmerProfile = await FarmerProfile.findOne({ userId: req.user._id });
+      if (farmerProfile?.address) {
+        if (!district && farmerProfile.address.district) district = farmerProfile.address.district;
+        if (!state && farmerProfile.address.state) state = farmerProfile.address.state;
+      }
+      if (!state && req.user.state) state = req.user.state;
+      if (!district && req.user.district) district = req.user.district;
+    } catch (e) {
+      // ignore profile lookup error
+    }
+  }
+  state = state || 'Maharashtra';
+
+  // 2. Fetch official Indian CACP / MSP Benchmark Baseline
+  const benchmark = getCropBenchmark(cropName, cropCategory);
 
   let nearbyAvg = 0;
   let stateAvg = 0;
+  let nationalAvg = 0;
+  let source = 'benchmark';
 
-  if (liveGovData && liveGovData.length > 0) {
-    // We got live data from the API!
-    const districtPrices = liveGovData.filter(d => 
-      district && d.district && d.district.toLowerCase().includes(district.toLowerCase())
-    );
-    if (districtPrices.length > 0) {
-      nearbyAvg = districtPrices.reduce((acc, curr) => acc + curr.avgPrice, 0) / districtPrices.length;
-    }
+  // 3. Attempt Live Government Data (with quick timeout)
+  try {
+    const liveGovData = await fetchLiveGovernmentData({
+      commodity: cropName,
+      district: district,
+      state: state
+    });
 
-    const statePrices = liveGovData.filter(d => 
-      state && d.state && d.state.toLowerCase().includes(state.toLowerCase())
-    );
-    if (statePrices.length > 0) {
-      stateAvg = statePrices.reduce((acc, curr) => acc + curr.avgPrice, 0) / statePrices.length;
+    if (liveGovData && liveGovData.length > 0) {
+      const districtPrices = liveGovData.filter(d => 
+        district && d.district && d.district.toLowerCase().includes(district.toLowerCase())
+      );
+      if (districtPrices.length > 0) {
+        nearbyAvg = districtPrices.reduce((acc, curr) => acc + curr.avgPrice, 0) / districtPrices.length;
+      }
+
+      const statePrices = liveGovData.filter(d => 
+        state && d.state && d.state.toLowerCase().includes(state.toLowerCase())
+      );
+      if (statePrices.length > 0) {
+        stateAvg = statePrices.reduce((acc, curr) => acc + curr.avgPrice, 0) / statePrices.length;
+      }
+
+      nationalAvg = liveGovData.reduce((acc, curr) => acc + curr.avgPrice, 0) / liveGovData.length;
+      source = 'live-agmarknet';
     }
-  } else {
-    // Fallback to internal database if API fails, is missing key, or has no data
-    if (district) {
+  } catch (err) {
+    console.warn("Live API check skipped:", err.message);
+  }
+
+  // 4. Fallback to Internal MarketPrice DB if live data didn't yield both nearby and state
+  if (nearbyAvg === 0 || stateAvg === 0) {
+    const cropRegex = getCropSearchRegex(cropName);
+
+    if (district && nearbyAvg === 0) {
       const nearbyPrices = await MarketPrice.find({
-        cropName: { $regex: new RegExp(escapeRegex(cropName), 'i') },
+        cropName: cropRegex,
         district: { $regex: new RegExp(escapeRegex(district), 'i') }
       });
       if (nearbyPrices.length > 0) {
         nearbyAvg = nearbyPrices.reduce((acc, curr) => acc + curr.avgPrice, 0) / nearbyPrices.length;
+        source = 'internal-db';
       }
     }
 
-    if (state) {
+    if (state && stateAvg === 0) {
       const statePrices = await MarketPrice.find({
-        cropName: { $regex: new RegExp(escapeRegex(cropName), 'i') },
+        cropName: cropRegex,
         state: { $regex: new RegExp(escapeRegex(state), 'i') }
       });
       if (statePrices.length > 0) {
         stateAvg = statePrices.reduce((acc, curr) => acc + curr.avgPrice, 0) / statePrices.length;
+        source = 'internal-db';
+      }
+    }
+
+    if (nationalAvg === 0) {
+      const allPrices = await MarketPrice.find({ cropName: cropRegex });
+      if (allPrices.length > 0) {
+        nationalAvg = allPrices.reduce((acc, curr) => acc + curr.avgPrice, 0) / allPrices.length;
+        source = 'internal-db';
       }
     }
   }
 
-  // Fallbacks if data is missing
+  // 5. Fill gaps using national avg or benchmark modal
   if (nearbyAvg === 0 && stateAvg > 0) nearbyAvg = stateAvg;
   if (stateAvg === 0 && nearbyAvg > 0) stateAvg = nearbyAvg;
-
-  // If we have absolutely no data for this crop, return a default response
+  if (nearbyAvg === 0 && nationalAvg > 0) {
+    nearbyAvg = nationalAvg;
+    stateAvg = nationalAvg;
+  }
   if (nearbyAvg === 0 && stateAvg === 0) {
-    return res.status(200).json({
-      recommendedPrice: 0,
-      minRange: 0,
-      maxRange: 0,
-      message: 'Not enough market data available for a precise recommendation.'
-    });
+    // Robust fallback to benchmark modal!
+    nearbyAvg = benchmark.modal;
+    stateAvg = benchmark.modal;
+    nationalAvg = benchmark.modal;
+    source = 'cacp-benchmark';
   }
 
-  // 3. Mock 7-day historical avg (since we don't have time-series market data in the DB yet)
-  const last7DaysAvg = nearbyAvg * 0.98; // slightly lower than today's avg
-
-  // 4. Mock Demand Factor (1.0 = normal, 1.1 = high demand)
-  const demandFactor = 1.05;
-
-  // Algorithm from Specification:
-  // recommendedPrice = (nearbyMarketAvg * 0.4 + stateMarketAvg * 0.3 + last7DaysAvg * 0.2 + demandFactor * 0.1)
-  // Note: demandFactor is a multiplier in our context, so we adjust the formula slightly to make mathematical sense.
-
+  // 6. Calculate Base Price
+  const last7DaysAvg = nearbyAvg * 0.98;
   const basePrice = (nearbyAvg * 0.5) + (stateAvg * 0.3) + (last7DaysAvg * 0.2);
-  const recommendedPrice = Math.round(basePrice * demandFactor);
 
-  const minRange = Math.round(recommendedPrice * 0.95);
+  // 7. Quality Grade Multiplier
+  let gradeMultiplier = 1.0;
+  if (qualityGrade === 'Premium') gradeMultiplier = 1.10;
+  else if (qualityGrade === 'A') gradeMultiplier = 1.0;
+  else if (qualityGrade === 'B') gradeMultiplier = 0.94;
+  else if (qualityGrade === 'C') gradeMultiplier = 0.88;
+
+  // 8. Organic Multiplier
+  const organicBool = isOrganic === 'true' || isOrganic === true;
+  const organicMultiplier = organicBool ? 1.18 : 1.0;
+
+  // 9. Moisture Multiplier (Optimal is ~10-12%)
+  let moistureMultiplier = 1.0;
+  const moistureVal = parseFloat(moisturePercentage);
+  if (!isNaN(moistureVal)) {
+    if (moistureVal <= 10) moistureMultiplier = 1.02; // Very dry / premium grain
+    else if (moistureVal > 14) {
+      moistureMultiplier = Math.max(0.92, 1 - (moistureVal - 14) * 0.015); // Slight deduction for high moisture
+    }
+  }
+
+  // 10. Demand Multiplier
+  const demandMultiplier = 1.05;
+
+  // 11. Compute Recommended Price
+  const adjustedPrice = basePrice * gradeMultiplier * organicMultiplier * moistureMultiplier * demandMultiplier;
+  const recommendedPrice = Math.max(Math.round(adjustedPrice), benchmark.msp || 100);
+
+  const minRange = Math.round(recommendedPrice * 0.94);
   const maxRange = Math.round(recommendedPrice * 1.08);
+  const minPrice = benchmark.msp ? Math.floor(benchmark.msp) : Math.round(recommendedPrice * 0.90);
 
-  let message = `Your price is perfectly aligned with the ${district || 'local'} APMC average.`;
-  if (demandFactor > 1.0) {
-    message = "🔥 High demand detected! You can list slightly above average.";
+  // 12. Contextual Message
+  let message = '';
+  if (organicBool && qualityGrade === 'Premium') {
+    message = `🌟 Premium Organic rate applied! High buyer demand for certified chemical-free ${cropName}.`;
+  } else if (organicBool) {
+    message = `🌱 Certified Organic bonus (+18%) applied. Recommended price reflects premium buyer demand.`;
+  } else if (qualityGrade === 'Premium') {
+    message = `⭐ Premium Grade bonus (+10%) applied over standard APMC mandi average.`;
+  } else if (qualityGrade === 'C') {
+    message = `Grade C pricing adjusted to encourage faster buyer clearance.`;
+  } else if (source === 'live-agmarknet') {
+    message = `🔥 Live APMC Mandi data from ${district || state} detected! Price is optimized for today's market trend.`;
+  } else if (source === 'internal-db') {
+    message = `Aligned with recent APMC mandi trading records for ${cropName}.`;
+  } else {
+    message = `Based on Government MSP benchmark (₹${minPrice?.toLocaleString('en-IN')}) and current APMC trade index for ${cropName}.`;
   }
 
   res.status(200).json({
     recommendedPrice,
     minRange,
     maxRange,
+    minPrice,
     basePrice: Math.round(basePrice),
-    demandMultiplier: demandFactor,
+    currentMandiPrice: Math.round(nearbyAvg || stateAvg || basePrice),
+    mandiLocation: district ? `${district} APMC` : `${state} Mandis`,
+    demandMultiplier,
+    gradeMultiplier,
+    organicMultiplier,
+    moistureMultiplier,
+    source,
     message
   });
 });
@@ -147,7 +239,10 @@ export const getDashboardInsight = asyncHandler(async (req, res) => {
       });
     }
 
-    const activeListings = await CropListing.find({ farmerId: farmerProfile._id, status: { $in: ['listed', 'published'] } });
+    const activeListings = await CropListing.find({ 
+      $or: [{ userId }, { farmerId: farmerProfile._id }], 
+      status: { $in: ['listed', 'published', 'society_requested', 'farmer_delivered', 'inspected', 'graded', 'farmer_accepted_price', 'packaged', 'in_warehouse'] } 
+    });
     activeListings.forEach(l => {
       if (l.cropName && l.cropName.trim()) farmerCrops.add(l.cropName.trim().toLowerCase());
     });
@@ -339,29 +434,82 @@ export const getDashboardInsight = asyncHandler(async (req, res) => {
     }
   }
 
-  // 2. Buyer Demand Alert
-  // Find which crop has the most pending offers recently
-  const recentOffers = await Offer.aggregate([
-    { $match: { status: 'pending' } },
-    { $group: { _id: "$listingId", count: { $sum: 1 } } },
-    { $sort: { count: -1 } },
-    { $limit: 1 },
-    { $lookup: { from: 'croplistings', localField: '_id', foreignField: '_id', as: 'listing' } },
-    { $unwind: "$listing" }
-  ]);
-
+  // 2. Buyer Demand Alert (Dynamic & Personalized based on the user's data & crop listings)
   let demandAlert = null;
-  if (recentOffers.length > 0 && recentOffers[0].count > 1) {
+
+  // Priority 1: Check if Society has offered a procurement price on any of this farmer's listings (status: 'price_offered')
+  const userPriceOfferedListing = await CropListing.findOne({
+    userId,
+    status: 'price_offered'
+  }).populate('societyId', 'name district state').sort({ updatedAt: -1 });
+
+  // Priority 2: Check if any Buyer made an offer in Offer collection for this farmer's crops
+  const userBuyerOffer = await Offer.findOne({
+    farmerId: farmerProfile._id,
+    status: 'pending'
+  }).populate('listingId').populate('buyerId', 'fullName companyName').sort({ createdAt: -1 });
+
+  // Priority 3: Check if Society sent a procurement request (status: 'society_requested')
+  const userSocietyRequestedListing = await CropListing.findOne({
+    userId,
+    status: 'society_requested'
+  }).populate('societyId', 'name district state').sort({ updatedAt: -1 });
+
+  // Priority 4: Check if Farmer has active published or listed crops
+  const userActiveListing = await CropListing.findOne({
+    userId,
+    status: { $in: ['listed', 'published', 'packaged', 'in_warehouse', 'farmer_accepted_price'] }
+  }).sort({ updatedAt: -1 });
+
+  if (userPriceOfferedListing) {
+    const finalPrice = userPriceOfferedListing.priceBreakdown?.finalSuggestedPrice || userPriceOfferedListing.expectedPrice;
     demandAlert = {
-      cropName: recentOffers[0].listing.cropName,
-      count: recentOffers[0].count,
-      message: `🔥 High Demand: Buyers are actively making offers for ${recentOffers[0].listing.cropName} right now.`
+      type: 'price_offered',
+      cropName: userPriceOfferedListing.cropName,
+      title: `⚡ Procurement Offer: ${userPriceOfferedListing.cropName}`,
+      message: `Cooperative Society offered ₹${finalPrice.toLocaleString('en-IN')}/${userPriceOfferedListing.unit} for your ${userPriceOfferedListing.quantity} ${userPriceOfferedListing.unit} of ${userPriceOfferedListing.cropName}. Review and accept now!`,
+      link: '/farmer/my-listings?tab=offers',
+      actionText: 'Review Offer →'
+    };
+  } else if (userBuyerOffer && userBuyerOffer.listingId) {
+    demandAlert = {
+      type: 'buyer_offer',
+      cropName: userBuyerOffer.listingId.cropName,
+      title: `🔥 Direct Buyer Bid: ${userBuyerOffer.listingId.cropName}`,
+      message: `Buyer ${userBuyerOffer.buyerId?.fullName || 'A verified buyer'} made an offer of ₹${userBuyerOffer.offeredPrice.toLocaleString('en-IN')}/${userBuyerOffer.listingId.unit} for ${userBuyerOffer.quantity} ${userBuyerOffer.listingId.unit}.`,
+      link: '/farmer/my-listings?tab=offers',
+      actionText: 'View Buyer Bid →'
+    };
+  } else if (userSocietyRequestedListing) {
+    demandAlert = {
+      type: 'society_requested',
+      cropName: userSocietyRequestedListing.cropName,
+      title: `🏛️ Society Procurement: ${userSocietyRequestedListing.cropName}`,
+      message: `${userSocietyRequestedListing.societyId?.name || 'Local Society'} requested ${userSocietyRequestedListing.quantity} ${userSocietyRequestedListing.unit} of your ${userSocietyRequestedListing.cropName}. Choose your appointment drop-off slot!`,
+      link: '/farmer/my-listings?tab=appointments',
+      actionText: 'View Appointment →'
+    };
+  } else if (userActiveListing) {
+    demandAlert = {
+      type: 'active_listing',
+      cropName: userActiveListing.cropName,
+      title: `🔥 High Market Demand for ${userActiveListing.cropName}`,
+      message: `Buyers across ${farmerDistrict || farmerState} are actively searching for ${userActiveListing.cropName}. Your listing of ${userActiveListing.quantity} ${userActiveListing.unit} is currently active on the marketplace.`,
+      link: '/farmer/my-listings?tab=listed',
+      actionText: 'View My Listing →'
     };
   } else {
+    // If no active listings, look at the farmer's crops from farmerCrops, mainCrops, or recent sold crops
+    const userCropsList = Array.from(farmerCrops);
+    const targetCrop = userCropsList[0] || (farmerProfile.mainCrops && farmerProfile.mainCrops[0]) || 'Soybean';
+    const capCrop = targetCrop.charAt(0).toUpperCase() + targetCrop.slice(1);
     demandAlert = {
-      cropName: 'General',
-      count: 0,
-      message: `💡 Tip: High quality photos of your crops can increase buyer inquiries by up to 40%.`
+      type: 'general_demand',
+      cropName: capCrop,
+      title: `🔥 High Buyer Demand for ${capCrop}`,
+      message: `Wholesale buyers across ${farmerDistrict || farmerState} are actively sourcing ${capCrop}. List your harvest now to capture peak competitive prices!`,
+      link: '/farmer/create-listing',
+      actionText: 'Add Crop Listing →'
     };
   }
 
@@ -376,30 +524,56 @@ export const getDashboardInsight = asyncHandler(async (req, res) => {
     };
   }
 
-  // 4. Planting Advisory (Predictive)
-  const currentMonth = new Date().getMonth(); // 0-indexed (0 = Jan, 7 = Aug)
+  // 4. Planting Advisory (Tailored to farmer's location, season, and crop rotation)
+  const currentMonth = new Date().getMonth(); // 0 = Jan, 9 = Oct
   let plantingAdvisory = null;
 
-  if (currentMonth >= 5 && currentMonth <= 8) {
-    // June - Sept (Late Kharif / Pre-Rabi planning)
+  const farmerGrowsKharif = Array.from(farmerCrops).some(c => 
+    ['soybean', 'cotton', 'rice', 'paddy', 'groundnut', 'maize', 'tur', 'arhar'].includes(c.toLowerCase())
+  );
+
+  if (currentMonth >= 9 && currentMonth <= 11) {
+    // Oct - Dec: Peak Rabi Sowing Season in India
+    let suggestion = 'Prepare for Wheat, Chickpea (Chana), or Mustard.';
+    let message = `Rabi sowing is active across ${farmerDistrict || farmerState}. High APMC demand is projected for winter pulses and oilseeds.`;
+    if (farmerGrowsKharif) {
+      suggestion = 'Rotate Kharif fields with Wheat, Gram (Chana), or Rabi Onion.';
+      message = `Following your Kharif harvest, sowing Gram (Chana) or Wheat will restore soil nitrogen and maximize winter revenue in ${farmerDistrict || farmerState}.`;
+    }
+
     plantingAdvisory = {
-      season: 'Upcoming Rabi Season',
-      suggestion: 'Consider preparing for Wheat, Chickpea (Chana), or Mustard.',
-      message: 'Based on historical data in your state, these crops yield the highest returns when planted between October and November.'
+      season: '🌾 Active Rabi Sowing Season',
+      suggestion,
+      message,
+      topic: 'Rabi crop planning and seed preparation',
+      actionText: 'Ask AI for Rabi Plan →'
     };
-  } else if (currentMonth >= 9 || currentMonth <= 1) {
-    // Oct - Feb (Late Rabi / Zaid planning)
+  } else if (currentMonth >= 0 && currentMonth <= 1) {
+    // Jan - Feb: Late Rabi & Pre-Zaid planning
     plantingAdvisory = {
-      season: 'Upcoming Zaid Season',
-      suggestion: 'Consider preparing for Watermelon, Cucumber, or early Vegetables.',
-      message: 'Summer crops often fetch premium prices due to lower overall supply. Ensure adequate irrigation planning.'
+      season: '🌱 Pre-Zaid Summer Planning',
+      suggestion: 'Plan for Watermelon, Cucumber, Muskmelon, or Summer Moong.',
+      message: `Summer crops fetch premium prices due to low market supply. Ensure drip irrigation readiness for ${farmerDistrict || farmerState}.`,
+      topic: 'Zaid summer crop planning',
+      actionText: 'Ask AI for Summer Crops →'
+    };
+  } else if (currentMonth >= 2 && currentMonth <= 4) {
+    // Mar - May: Zaid Season / Pre-Kharif
+    plantingAdvisory = {
+      season: '☀️ Active Zaid & Pre-Kharif Season',
+      suggestion: 'Prepare soil for Soybean, Cotton, Groundnut, or Tur (Arhar).',
+      message: `Soil solarization and organic compost application now will significantly boost Kharif yields with the onset of monsoon in ${farmerDistrict || farmerState}.`,
+      topic: 'Kharif soil preparation',
+      actionText: 'Ask AI for Kharif Prep →'
     };
   } else {
-    // March - May (Zaid / Pre-Kharif planning)
+    // Jun - Sep: Kharif Monsoon Season
     plantingAdvisory = {
-      season: 'Upcoming Kharif Season',
-      suggestion: 'Consider preparing for Soybean, Cotton, or Tur (Arhar).',
-      message: 'These cash crops have shown strong upward price trends during harvest season over the last 3 years.'
+      season: '🌧️ Active Kharif Monsoon Season',
+      suggestion: 'Maintain pest monitoring for Cotton, Soybean, and Pulses.',
+      message: `Monitor for pest attacks and fungal blight after heavy showers in ${farmerDistrict || farmerState}. Maintain adequate field drainage.`,
+      topic: 'Kharif pest and disease management',
+      actionText: 'Ask AI for Pest Advisory →'
     };
   }
 

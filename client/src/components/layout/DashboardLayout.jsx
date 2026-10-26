@@ -11,7 +11,7 @@ import LanguageSwitcher from '../common/LanguageSwitcher';
 const farmerMenuItems = [
   { path: '/farmer/dashboard', icon: '🏠', label: 'Dashboard' },
   { path: '/farmer/my-listings', icon: '🌾', label: 'My Listings' },
-  { path: '/farmer/create-listing', icon: '➕', label: 'Create Listing' },
+  { path: '/farmer/create-listing', icon: '➕', label: 'Add Crop' },
   { path: '/farmer/market-prices', icon: '📊', label: 'Market Prices' },
   { path: '/farmer/schemes', icon: '🏛️', label: 'Govt Schemes' },
   { path: '/farmer/offers', icon: '💰', label: 'Offers & Deals' },
@@ -26,6 +26,7 @@ const buyerMenuItems = [
   { path: '/buyer/orders', icon: '📦', label: 'My Orders' },
   { path: '/buyer/saved', icon: '♡', label: 'Saved Listings' },
   { path: '/buyer/messages', icon: '💬', label: 'Messages' },
+  { path: '/buyer/payments-delivery', icon: '🚚', label: 'Payments & Delivery' },
   { path: '/buyer/transactions', icon: '💳', label: 'Transactions' },
   { path: '/buyer/analytics', icon: '📈', label: 'Analytics' },
 ];
@@ -44,7 +45,8 @@ const adminMenuItems = [
 const societyMenuItems = [
   { path: '/society/dashboard/overview', icon: '📈', label: 'Overview Dashboard' },
   { path: '/society/dashboard/analytics', icon: '📊', label: 'Society Analytics' },
-  { path: '/society/dashboard/market_intel', icon: '📉', label: 'Market Intelligence' },
+  // Temporarily hidden as requested (will be unhidden for future release):
+  // { path: '/society/dashboard/market_intel', icon: '📉', label: 'Market Intelligence' },
   { path: '/society/messages', icon: '💬', label: 'Messages' },
   {
     type: 'group',
@@ -54,29 +56,28 @@ const societyMenuItems = [
       { path: '/society/dashboard/reception', icon: '🚚', label: 'Crop Reception' },
       { path: '/society/dashboard/inspect', icon: '🔍', label: 'Inspection Desk' },
       { path: '/society/dashboard/grade', icon: '⭐', label: 'Grading & Pricing' },
-      { path: '/society/dashboard/package', icon: '📦', label: 'Packaging & Warehouse' },
     ]
   },
   { path: '/society/dashboard/market', icon: '🌐', label: 'Marketplace' },
   { path: '/society/dashboard/orders', icon: '🛒', label: 'Buyer Orders' },
-  { path: '/society/dashboard/transport', icon: '🚛', label: 'Transportation' },
-  { path: '/society/dashboard/payments', icon: '💳', label: 'Payments' },
-  {
-    type: 'group',
-    label: 'Partner Management',
-    items: [
-      { path: '/society/dashboard/crm', icon: '🧑‍🌾', label: 'Farmer CRM' },
-      { path: '/society/dashboard/contracts', icon: '🤝', label: 'Contract Farming' },
-    ]
-  },
-  {
-    type: 'group',
-    label: 'Advanced Operations',
-    items: [
-      { path: '/society/dashboard/inventory-tracker', icon: '⏳', label: 'Shelf-Life Tracker' },
-      { path: '/society/dashboard/qc-lab', icon: '🧪', label: 'Smart QC Lab' },
-    ]
-  }
+  { path: '/society/payments-delivery', icon: '🚚', label: 'Payments & Delivery' },
+  // Temporarily hidden as requested (will be unhidden for future release):
+  // {
+  //   type: 'group',
+  //   label: 'Partner Management',
+  //   items: [
+  //     { path: '/society/dashboard/crm', icon: '🧑‍🌾', label: 'Farmer CRM' },
+  //     { path: '/society/dashboard/contracts', icon: '🤝', label: 'Contract Farming' },
+  //   ]
+  // },
+  // {
+  //   type: 'group',
+  //   label: 'Advanced Operations',
+  //   items: [
+  //     { path: '/society/dashboard/inventory-tracker', icon: '⏳', label: 'Shelf-Life Tracker' },
+  //     { path: '/society/dashboard/qc-lab', icon: '🧪', label: 'Smart QC Lab' },
+  //   ]
+  // }
 ];
 
 const industryMenuItems = [

@@ -54,16 +54,20 @@ const processChat = asyncHandler(async (req, res) => {
     
     // Fetch user's listings to inject into context (without any PII like email/phone)
     let userListings = [];
-    if (req.user && req.user.role === 'Farmer') {
-      userListings = await CropListing.find({ farmerId: req.user._id })
-        .select('cropName cropCategory quantity unit expectedPrice status createdAt')
-        .sort('-createdAt')
-        .limit(5); // Get the 5 most recent listings
+    try {
+      if (req.user && req.user.role?.toLowerCase() === 'farmer') {
+        userListings = await CropListing.find({ userId: req.user._id })
+          .select('cropName cropCategory quantity unit expectedPrice status createdAt')
+          .sort('-createdAt')
+          .limit(5); // Get the 5 most recent listings
+      }
+    } catch (dbErr) {
+      console.warn('Could not fetch user listings for AI context:', dbErr.message);
     }
     
-    // Select the model
+    // Select model with flash-lite as primary
     const model = aiClient.getGenerativeModel({ 
-      model: "gemini-3.5-flash",
+      model: "gemini-3.5-flash-lite",
       systemInstruction: getSystemInstruction(req.user, userListings, language)
     });
 

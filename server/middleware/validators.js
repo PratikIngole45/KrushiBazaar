@@ -173,12 +173,26 @@ export const validateCreateListing = [
   body('unit')
     .isIn(['Kg', 'Quintal', 'Ton', 'Dozen', 'Piece'])
     .withMessage('Invalid unit'),
+  body('askingPrice')
+    .optional()
+    .isFloat({ min: 0.01 })
+    .withMessage('Asking price must be a positive number'),
   body('expectedPrice')
+    .optional()
     .isFloat({ min: 0.01 })
     .withMessage('Expected price must be a positive number'),
   body('minimumPrice')
+    .optional()
     .isFloat({ min: 0.01 })
     .withMessage('Minimum price must be a positive number'),
+  body('priceValidation')
+    .custom((_, { req }) => {
+      const p = req.body.askingPrice || req.body.expectedPrice || req.body.minimumPrice;
+      if (!p || Number(p) <= 0) {
+        throw new Error('Please provide a valid asking price');
+      }
+      return true;
+    }),
   body('qualityGrade')
     .optional()
     .isIn(['A', 'B', 'C', 'Premium'])
@@ -207,6 +221,7 @@ export const validateCreateListing = [
     .isLength({ min: 2, max: 50 })
     .withMessage('Taluka is required'),
   body('contactNumber')
+    .optional()
     .trim()
     .matches(/^[6-9]\d{9}$/)
     .withMessage('Please enter a valid 10-digit Indian contact number'),
@@ -274,8 +289,8 @@ export const validateCreateReview = [
     .isLength({ max: 500 })
     .withMessage('Comment must be under 500 characters'),
   body('reviewerRole')
-    .isIn(['farmer', 'buyer'])
-    .withMessage('Reviewer role must be farmer or buyer'),
+    .isIn(['farmer', 'buyer', 'society'])
+    .withMessage('Reviewer role must be farmer, buyer, or society'),
   handleValidationErrors,
 ];
 

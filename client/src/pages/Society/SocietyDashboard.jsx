@@ -12,12 +12,16 @@ import { cropCategories } from '../../data/mockData';
 import { QRCodeSVG } from 'qrcode.react';
 import './SocietyDashboard.css';
 import '../Buyer/Marketplace.css';
+import ThreePartyPaymentTracker from '../../components/common/ThreePartyPaymentTracker';
+import SocietyStatDetailModal from '../../components/society/SocietyStatDetailModal';
 
 export default function SocietyDashboard() {
   const { stage } = useParams();
   const activeTab = stage || 'hub';
   const { user, socket } = useAuth();
   const navigate = useNavigate();
+  const setActiveTab = (tab) => navigate(`/society/dashboard/${tab}`);
+  const [activeStatModal, setActiveStatModal] = useState(null);
   const [queue, setQueue] = useState([]);
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -25,13 +29,13 @@ export default function SocietyDashboard() {
 
   // Modals
   const [inspectModal, setInspectModal] = useState(null);
-  const [inspectForm, setInspectForm] = useState({ 
+  const [inspectForm, setInspectForm] = useState({
     inspectionId: '', procurementId: '', inspectorName: '', inspectionDate: '', inspectionLocation: '',
     receivedQty: '', acceptedQty: '', rejectedQty: '',
     moisture: '', impurities: '', physicalDamage: '', pestDamage: '', condition: 'Good', remarks: '',
     cropSpecificParams: {}
   });
-  
+
   const [gradeAndPriceModal, setGradeAndPriceModal] = useState(null);
   const [gradeAndPriceForm, setGradeAndPriceForm] = useState({ qualityGrade: 'A', expectedPrice: 4000, priceBreakdown: null });
   const [calculatingPrice, setCalculatingPrice] = useState(false);
@@ -39,13 +43,8 @@ export default function SocietyDashboard() {
 
   const [packageStoreModal, setPackageStoreModal] = useState(null);
   const [packageStoreForm, setPackageStoreForm] = useState({ packageId: '', batchNumber: '', weight: '', unit: 'Kg', rack: '', shelf: '', address: '' });
-  
-  const [transportModal, setTransportModal] = useState(null);
-  const [transportForm, setTransportForm] = useState({ partnerName: '', vehicleNumber: '', driverName: '', driverContact: '', estimatedDelivery: '' });
-  
+
   const [printLabelModal, setPrintLabelModal] = useState(null);
-  
-  const [transportSubTab, setTransportSubTab] = useState('assign');
   const [viewOrderModal, setViewOrderModal] = useState(null);
   const [paymentModal, setPaymentModal] = useState(null);
 
@@ -55,12 +54,25 @@ export default function SocietyDashboard() {
 
   useEffect(() => {
     if (!socket) return;
-    
+
     const handleListingUpdated = (updatedListing) => {
       setQueue(prevQueue => {
         const exists = prevQueue.find(q => q._id === updatedListing._id);
         if (exists) {
-          return prevQueue.map(q => q._id === updatedListing._id ? updatedListing : q);
+          const merged = {
+            ...exists,
+            ...updatedListing,
+            farmerId: (updatedListing.farmerId && typeof updatedListing.farmerId === 'object' && updatedListing.farmerId.fullName)
+              ? updatedListing.farmerId
+              : exists.farmerId,
+            userId: (updatedListing.userId && typeof updatedListing.userId === 'object' && updatedListing.userId.krushiId)
+              ? updatedListing.userId
+              : exists.userId,
+            societyId: (updatedListing.societyId && typeof updatedListing.societyId === 'object')
+              ? updatedListing.societyId
+              : exists.societyId,
+          };
+          return prevQueue.map(q => q._id === updatedListing._id ? merged : q);
         } else {
           return [updatedListing, ...prevQueue];
         }
@@ -93,13 +105,13 @@ export default function SocietyDashboard() {
     setLoading(true);
     try {
       const token = user?.token;
-      
+
       const [queueRes, ordersRes] = await Promise.all([
-        axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/listings/procurement/queue`, { 
-          headers: { Authorization: `Bearer ${token}` } 
+        axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/listings/procurement/queue`, {
+          headers: { Authorization: `Bearer ${token}` }
         }),
-        axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/orders/society`, { 
-          headers: { Authorization: `Bearer ${token}` } 
+        axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/orders/society`, {
+          headers: { Authorization: `Bearer ${token}` }
         })
       ]);
       setQueue(queueRes.data);
@@ -114,10 +126,10 @@ export default function SocietyDashboard() {
   const handleAction = async (id, action, payload = {}) => {
     try {
       const token = user?.token;
-      await axios.put(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/listings/${id}/${action}`, 
-      payload,
-      { headers: { Authorization: `Bearer ${token}` }});
-      
+      await axios.put(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/listings/${id}/${action}`,
+        payload,
+        { headers: { Authorization: `Bearer ${token}` } });
+
       fetchData();
       // Optional: use a toast notification here instead of alert
     } catch (err) {
@@ -129,9 +141,9 @@ export default function SocietyDashboard() {
     try {
       const token = user?.token;
       if (action === 'payment') {
-        await axios.put(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/orders/${id}/payment`, payload, { headers: { Authorization: `Bearer ${token}` }});
+        await axios.put(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/orders/${id}/payment`, payload, { headers: { Authorization: `Bearer ${token}` } });
       } else {
-        await axios.put(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/orders/${id}/status`, payload, { headers: { Authorization: `Bearer ${token}` }});
+        await axios.put(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/orders/${id}/status`, payload, { headers: { Authorization: `Bearer ${token}` } });
       }
       fetchData();
     } catch (err) {
@@ -193,7 +205,7 @@ export default function SocietyDashboard() {
   const openGradeAndPriceModal = async (listing) => {
     setGradeAndPriceModal(listing);
     setCalculatingPrice(true);
-    
+
     // Auto-calculate recommended grade based on inspection details
     let recommendedGrade = 'A'; // Default
     if (listing.inspectionDetails) {
@@ -202,9 +214,9 @@ export default function SocietyDashboard() {
       const impurities = parseFloat(listing.inspectionDetails.impurities || 0);
       const moisture = parseFloat(listing.inspectionDetails.moisture || 0);
       const condition = listing.inspectionDetails.condition || 'Good';
-      
+
       const totalIssues = physicalDamage + pestDamage + impurities;
-      
+
       if (totalIssues === 0 && condition === 'Good' && moisture <= 12) recommendedGrade = 'Premium';
       else if (totalIssues <= 5 && (condition === 'Good' || condition === 'Average')) recommendedGrade = 'A';
       else if (totalIssues <= 15) recommendedGrade = 'B';
@@ -223,11 +235,11 @@ export default function SocietyDashboard() {
       const { data } = await axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/market-prices?crop=${encodeURIComponent(listing.cropName)}&state=${encodeURIComponent(listing.pickupLocation?.state || 'Maharashtra')}&district=${encodeURIComponent(listing.pickupLocation?.district || '')}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      
+
       // Baseline defaults directly from the farmer's listing to support ANY crop type/unit
       let baseRate = listing.expectedPrice || 4000;
       let governmentMinPrice = listing.minimumPrice || Math.round(baseRate * 0.9);
-      
+
       // Only override with Agmarknet market data if the listing is in Quintals 
       // (Agmarknet only provides bulk commodity prices per quintal)
       if (data && data.length > 0 && listing.unit === 'Quintal') {
@@ -253,7 +265,7 @@ export default function SocietyDashboard() {
       const pestDamage = parseFloat(listing.inspectionDetails?.pestDamage || 0);
       const impurities = parseFloat(listing.inspectionDetails?.impurities || 0);
       const totalIssues = physicalDamage + pestDamage + impurities;
-      
+
       if (totalIssues > 5) {
         const penaltyPercent = (totalIssues - 5) * 2;
         qualityDeductionAmount = Math.round(baseRate * (penaltyPercent / 100));
@@ -262,16 +274,16 @@ export default function SocietyDashboard() {
 
       let calculatedPrice = Math.round((baseRate * gradeMultiplier * demandMultiplier) - qualityDeductionAmount);
       let justification = `Based on your crop's Grade ${gradeToUse} and our inspection.`;
-      
+
       if (calculatedPrice < governmentMinPrice && gradeToUse !== 'Rejected') {
         calculatedPrice = governmentMinPrice;
         justification = `Your calculated price was lower due to quality deductions, but we boosted the offer to match the protected minimum price of ₹${governmentMinPrice} / ${listing.unit}.`;
       }
-      
+
       if (gradeToUse === 'Rejected') {
         calculatedPrice = 0;
       }
-      
+
       const priceBreakdown = {
         baseRate,
         gradePremium: gradeText,
@@ -301,11 +313,11 @@ export default function SocietyDashboard() {
     e.preventDefault();
     try {
       await handleAction(gradeAndPriceModal._id, 'grade', { qualityGrade: gradeAndPriceForm.qualityGrade });
-      
+
       if (gradeAndPriceForm.qualityGrade !== 'Rejected') {
         await handleAction(gradeAndPriceModal._id, 'send-offer', { expectedPrice: gradeAndPriceForm.expectedPrice, priceBreakdown: gradeAndPriceForm.priceBreakdown });
       }
-      
+
       setGradeAndPriceModal(null);
       setShowFullInspection(false);
     } catch (err) {
@@ -323,17 +335,17 @@ export default function SocietyDashboard() {
     // Generate automatic IDs
     const autoPkgId = `PKG-${Math.floor(10000 + Math.random() * 90000)}`;
     const autoBatch = `BCH-${new Date().toISOString().split('T')[0].replace(/-/g, '')}`;
-    
+
     // Default to exact original quantity
     const finalWeight = listing.quantity || '';
 
     setPackageStoreModal(listing);
-    setPackageStoreForm({ 
-      packageId: autoPkgId, 
-      batchNumber: autoBatch, 
-      weight: finalWeight, 
-      unit: listing.unit || 'Kg', 
-      rack: '', 
+    setPackageStoreForm({
+      packageId: autoPkgId,
+      batchNumber: autoBatch,
+      weight: finalWeight,
+      unit: listing.unit || 'Kg',
+      rack: '',
       shelf: '',
       address: user?.registrationDetails?.societyRegNo ? `${user.village || ''} ${user.taluka || ''} ${user.district || ''}`.trim() : '' // Default to society head office
     });
@@ -341,7 +353,7 @@ export default function SocietyDashboard() {
 
   const submitPackageStore = async (e) => {
     e.preventDefault();
-    await handleAction(packageStoreModal._id, 'package-and-store', { 
+    await handleAction(packageStoreModal._id, 'package-and-store', {
       packageId: packageStoreForm.packageId,
       batchNumber: packageStoreForm.batchNumber,
       weight: packageStoreForm.weight,
@@ -355,42 +367,16 @@ export default function SocietyDashboard() {
     setPackageStoreModal(null);
   };
 
-  const openTransportModal = (order) => {
-    setTransportModal(order);
-    setTransportForm({
-      partnerName: '',
-      vehicleNumber: '',
-      driverName: '',
-      driverContact: '',
-      // Default to 2 days from now
-      estimatedDelivery: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
-    });
-  };
 
-  const submitTransport = async (e) => {
-    e.preventDefault();
-    await handleOrderAction(transportModal._id, 'status', { 
-      status: 'transport_assigned', 
-      transportationDetails: { 
-        partnerName: transportForm.partnerName,
-        vehicleNumber: transportForm.vehicleNumber,
-        driverContact: transportForm.driverName ? `${transportForm.driverName} (${transportForm.driverContact})` : transportForm.driverContact,
-        estimatedDelivery: transportForm.estimatedDelivery
-      } 
-    });
-    setTransportModal(null);
-  };
 
   const tabs = [
     { id: 'hub', label: 'Procurement Hub', statuses: ['listed'] },
     { id: 'reception', label: 'Crop Reception', statuses: ['society_requested', 'farmer_delivered'] },
     { id: 'inspect', label: 'Inspection Desk', statuses: ['inspected'] },
     { id: 'grade', label: 'Grading & Smart Pricing', statuses: ['graded', 'price_offered', 'farmer_accepted_price', 'farmer_rejected_price'] },
-    { id: 'package', label: '📦 Packaging & Warehouse', statuses: ['farmer_accepted_price', 'in_warehouse'] },
     { id: 'market', label: 'Marketplace Management', statuses: ['published'] },
     { id: 'orders', label: 'Buyer Orders', statuses: [] },
-    { id: 'transport', label: 'Transportation', statuses: [] },
-    { id: 'payments', label: 'Payments', statuses: [] }
+    { id: 'payments', label: '💳 3-Party Payment Tracking', statuses: [] }
   ];
 
   const currentListings = queue.filter(q => {
@@ -398,16 +384,14 @@ export default function SocietyDashboard() {
     if (activeTab === 'reception') return ['society_requested'].includes(q.status); // Waiting for farmer
     if (activeTab === 'inspect') return ['farmer_delivered'].includes(q.status); // Needs inspection
     if (activeTab === 'grade') return ['inspected', 'graded', 'price_offered', 'farmer_rejected_price'].includes(q.status); // Needs grading/pricing or waiting for farmer response
-    if (activeTab === 'package') return ['farmer_accepted_price', 'in_warehouse'].includes(q.status); // Needs packaging & storing
-    if (activeTab === 'market') return ['in_warehouse', 'published'].includes(q.status); // Needs publishing or is live
+    if (activeTab === 'market') return ['farmer_accepted_price', 'published'].includes(q.status); // Live or ready to publish
     return false;
   });
 
   const getOrderCount = (tabId) => {
     return orders.filter(o => {
       if (tabId === 'orders') return ['placed', 'society_accepted'].includes(o.status);
-      if (tabId === 'transport') return ['society_accepted', 'transport_assigned', 'in_transit'].includes(o.status);
-      if (tabId === 'payments') return ['delivered', 'buyer_paid_society', 'completed'].includes(o.status);
+      if (tabId === 'payments') return true;
       return false;
     }).length;
   };
@@ -415,16 +399,17 @@ export default function SocietyDashboard() {
   const renderListingRow = (listing) => (
     <div key={listing._id} className="listing-row card">
       <div className="listing-row-icon">🌱</div>
-      
+
       <div className="listing-row-info">
         <h4>{listing.cropName}</h4>
-        <p><span style={{background: 'var(--green-50)', padding: '2px 6px', borderRadius: '4px', fontSize: '0.8rem'}}>👨‍🌾 Farmer</span> {listing.farmerId?.fullName}</p>
+        <p><span style={{ background: 'var(--green-50)', padding: '2px 6px', borderRadius: '4px', fontSize: '0.8rem' }}>👨‍🌾 Farmer</span> {listing.farmerId?.fullName}</p>
       </div>
 
       <div className="listing-row-price">
-        {listing.expectedPrice ? (
+        {(listing.askingPrice || listing.expectedPrice) ? (
           <>
-            <span className="price-tag">₹{listing.expectedPrice.toLocaleString('en-IN')}</span>
+            <span style={{ fontSize: '0.72rem', color: '#64748b', display: 'block' }}>Farmer Asking Price</span>
+            <span className="price-tag">₹{(listing.askingPrice || listing.expectedPrice).toLocaleString('en-IN')}</span>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>/{listing.unit}</span>
           </>
         ) : (
@@ -436,14 +421,14 @@ export default function SocietyDashboard() {
         <span>📦 {listing.quantity} {listing.unit}</span>
         {listing.qualityGrade && <span>⭐ Grade {listing.qualityGrade}</span>}
       </div>
-      
+
       <div className="listing-row-status">
         <span className="listing-badge badge-status" style={{ fontSize: '0.7rem' }}>{listing.status.replace(/_/g, ' ')}</span>
       </div>
-      
+
       <div className="listing-row-actions">
-        <button 
-          className="btn btn-outline btn-sm" 
+        <button
+          className="btn btn-outline btn-sm"
           style={{ borderColor: 'var(--primary)', color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: '6px', borderRadius: '20px', padding: '6px 14px' }}
           onClick={() => handleStartChat(listing.userId._id || listing.userId, listing._id)}
         >
@@ -462,24 +447,13 @@ export default function SocietyDashboard() {
           <button className="btn btn-primary btn-sm" onClick={() => openGradeAndPriceModal(listing)}>Grade & Price</button>
         )}
         {listing.status === 'price_offered' && (
-          <span className="status-waiting" style={{ fontSize: '0.8rem' }}>⏳ Waiting Accept</span>
+          <span className="status-waiting" style={{ fontSize: '0.8rem' }}>⏳ Awaiting Farmer Review</span>
         )}
-        {listing.status === 'farmer_accepted_price' && activeTab === 'package' && (
-          <button className="btn btn-primary btn-sm" onClick={() => openPackageStoreModal(listing)}>Package & Store</button>
-        )}
-        {listing.status === 'in_warehouse' && activeTab === 'market' && (
-          <button className="btn btn-primary btn-sm" onClick={() => handleAction(listing._id, 'publish')}>Publish</button>
-        )}
-        {listing.status === 'in_warehouse' && activeTab === 'package' && (
-          <>
-            <span className="status-success" style={{ fontSize: '0.8rem' }}>✅ Stored</span>
-            <button className="btn btn-outline btn-sm" style={{ borderColor: 'var(--text-primary)', color: 'var(--text-primary)', whiteSpace: 'nowrap' }} onClick={() => setPrintLabelModal(listing)}>
-              🖨️ Print
-            </button>
-          </>
+        {listing.status === 'farmer_accepted_price' && (
+          <button className="btn btn-primary btn-sm" onClick={() => handleAction(listing._id, 'publish')}>Publish to Marketplace</button>
         )}
         {listing.status === 'published' && (
-          <span className="status-success" style={{ fontSize: '0.8rem' }}>✅ Live</span>
+          <span className="status-success" style={{ fontSize: '0.8rem' }}>✅ Live on Marketplace</span>
         )}
       </div>
     </div>
@@ -488,7 +462,7 @@ export default function SocietyDashboard() {
   const renderOrderRow = (order) => (
     <div key={order._id} className="listing-row card">
       <div className="listing-row-icon">🛒</div>
-      
+
       <div className="listing-row-info">
         <h4>Order: {order.cropListingId?.cropName}</h4>
         <p>🏢 Buyer: {order.buyerId?.name || order.buyerId?.fullName || 'Buyer'}</p>
@@ -502,34 +476,31 @@ export default function SocietyDashboard() {
       <div className="listing-row-stats">
         <span>📦 {order.quantity} {order.unit}</span>
       </div>
-      
+
       <div className="listing-row-status">
         <span className="listing-badge badge-status" style={{ fontSize: '0.7rem' }}>{order.status.replace(/_/g, ' ')}</span>
       </div>
-      
+
       <div className="listing-row-actions">
-        <button 
-          className="btn btn-outline btn-sm" 
+        <button
+          className="btn btn-outline btn-sm"
           style={{ borderColor: 'var(--primary)', color: 'var(--primary)' }}
           onClick={() => handleStartChat(order.buyerId?._id || order.buyerId, order.cropListingId?._id || order.cropListingId)}
         >
           💬 Chat
         </button>
         <button className="btn btn-outline btn-sm" onClick={() => setViewOrderModal(order)}>📋 Details</button>
+        <Link to={`/society/payments-delivery?orderId=${order._id}`} className="btn btn-primary btn-sm" style={{ textDecoration: 'none' }}>
+          🚚 Track & Deliver
+        </Link>
         {order.status === 'placed' && (
           <>
-            <button className="btn btn-primary btn-sm" onClick={() => handleOrderAction(order._id, 'status', { status: 'society_accepted' })}>Accept</button>
+            <button className="btn btn-primary btn-sm" onClick={() => handleOrderAction(order._id, 'status', { status: 'society_accepted' })}>Accept Order</button>
             <button className="btn btn-outline btn-sm" style={{ borderColor: '#ef4444', color: '#ef4444' }} onClick={() => handleOrderAction(order._id, 'status', { status: 'rejected' })}>Reject</button>
           </>
         )}
-        {order.status === 'society_accepted' && activeTab === 'transport' && (
-          <button className="btn btn-primary btn-sm" onClick={() => openTransportModal(order)}>Assign Transport</button>
-        )}
-        {order.status === 'transport_assigned' && activeTab === 'transport' && (
-          <button className="btn btn-primary btn-sm" onClick={() => handleOrderAction(order._id, 'status', { status: 'in_transit' })}>Dispatch</button>
-        )}
-        {order.status === 'in_transit' && activeTab === 'transport' && (
-          <button className="btn btn-primary btn-sm" onClick={() => handleOrderAction(order._id, 'status', { status: 'delivered' })}>Mark Delivered</button>
+        {order.status === 'society_accepted' && (
+          <span className="status-success" style={{ fontSize: '0.8rem' }}>✅ Order Accepted</span>
         )}
         {order.status === 'delivered' && activeTab === 'payments' && (
           <button className="btn btn-primary btn-sm" onClick={() => setPaymentModal({ order, paymentType: 'buyerToSociety' })}>Confirm Payment</button>
@@ -552,12 +523,10 @@ export default function SocietyDashboard() {
     hub: { icon: '📥', title: 'Procurement Hub', subtitle: 'Review and accept new crop listings from farmers.', empty: 'No new crop listings available for procurement.' },
     reception: { icon: '🚚', title: 'Crop Reception', subtitle: 'Manage crops that farmers are delivering to the society.', empty: 'No crops are currently awaiting delivery from farmers.' },
     inspect: { icon: '🔍', title: 'Inspection Desk', subtitle: 'Inspect delivered crops and record quality metrics.', empty: 'No crops are currently waiting for inspection.' },
-    grade: { icon: '⭐', title: 'Grading & Pricing', subtitle: 'Assign quality grades and generate smart pricing offers.', empty: 'No crops need grading or pricing at the moment.' },
-    package: { icon: '📦', title: 'Packaging & Warehouse', subtitle: 'Package crops, generate QR codes, and assign warehouse storage locations.', empty: 'No crops are currently waiting to be packaged and stored.' },
-    market: { icon: '🌐', title: 'Marketplace Management', subtitle: 'Publish stored crops to the public KrushiBazaar marketplace.', empty: 'No crops are available in the warehouse to publish.' },
+    grade: { icon: '⭐', title: 'Grading & Pricing', subtitle: 'Assign quality grades and evaluate smart pricing offers against farmer asking price.', empty: 'No crops need grading or pricing at the moment.' },
+    market: { icon: '🌐', title: 'Marketplace Management', subtitle: 'Publish procured crops directly to the public KrushiBazaar marketplace.', empty: 'No crops waiting to be published.' },
     orders: { icon: '🛒', title: 'Buyer Orders', subtitle: 'Manage incoming bulk orders from buyers and industries.', empty: 'No active buyer orders at the moment.' },
-    transport: { icon: '🚛', title: 'Transportation', subtitle: 'Assign transport partners and dispatch accepted orders.', empty: 'No orders are currently pending transportation.' },
-    payments: { icon: '💳', title: 'Payments', subtitle: 'Confirm buyer payments and settle accounts with farmers.', empty: 'No pending payments to process.' }
+    payments: { icon: '💳', title: '3-Party Transparent Payment Tracking', subtitle: 'Confirm buyer payments, disburse settlements to supplying farmers, and track full transaction transparency.', empty: 'No transactions found.' }
   };
 
   const currentTabInfo = tabConfig[activeTab] || { icon: '🏢', title: 'Society Dashboard', subtitle: 'Manage your complete B2B agricultural pipeline.', empty: 'No crops currently at this stage.' };
@@ -567,18 +536,22 @@ export default function SocietyDashboard() {
     pendingInspections: queue.filter(q => q.status === 'farmer_delivered').length,
     pendingGrading: queue.filter(q => q.status === 'inspected').length,
     pendingOrders: orders.filter(o => o.status === 'placed').length,
-    pendingTransport: orders.filter(o => o.status === 'society_accepted').length,
     completedTransactions: orders.filter(o => o.status === 'completed').length,
     totalRevenue: orders.filter(o => o.status === 'completed').reduce((sum, o) => sum + (o.totalPrice || 0), 0)
   };
 
   const pipelineStats = {
-    inbound: queue.filter(q => ['listed', 'society_requested', 'farmer_delivered'].includes(q.status)).length,
-    processing: queue.filter(q => ['inspected', 'graded', 'price_offered', 'farmer_rejected_price'].includes(q.status)).length,
-    warehouse: queue.filter(q => ['farmer_accepted_price', 'in_warehouse', 'published'].includes(q.status)).length,
+    // Inbound: Farm -> Society Hub
+    arrivals: queue.filter(q => ['listed', 'society_requested', 'farmer_delivered'].includes(q.status)).length,
+    inspection: queue.filter(q => q.status === 'inspected').length,
+    grading: queue.filter(q => ['graded', 'price_offered', 'farmer_accepted_price'].includes(q.status)).length,
+    marketplace: queue.filter(q => ['packaged', 'in_warehouse', 'published'].includes(q.status)).length,
+    warehouse: queue.filter(q => ['packaged', 'in_warehouse', 'published'].includes(q.status)).length,
+
+    // Outbound: Society -> Corporate Buyer
     outboundPending: orders.filter(o => ['placed', 'society_accepted'].includes(o.status)).length,
     outboundTransit: orders.filter(o => ['transport_assigned', 'in_transit'].includes(o.status)).length,
-    outboundDelivered: orders.filter(o => ['delivered', 'buyer_paid_society'].includes(o.status)).length
+    outboundDelivered: orders.filter(o => ['delivered', 'buyer_payment_sent', 'buyer_paid_society', 'society_paid_farmer', 'completed'].includes(o.status)).length
   };
 
   const cashFlowStats = {
@@ -588,13 +561,15 @@ export default function SocietyDashboard() {
 
   return (
     <div className="society-dashboard">
-      <div className="dashboard-header">
-        <h1>
-          <span className="header-icon">{currentTabInfo.icon}</span>{' '}
-          <span className="header-text">{currentTabInfo.title}</span>
-        </h1>
-        <p>{currentTabInfo.subtitle}</p>
-      </div>
+      {activeTab !== 'overview' && (
+        <div className="dashboard-header">
+          <h1>
+            <span className="header-icon">{currentTabInfo.icon}</span>{' '}
+            <span className="header-text">{currentTabInfo.title}</span>
+          </h1>
+          <p>{currentTabInfo.subtitle}</p>
+        </div>
+      )}
 
       <div className="dashboard-content">
         {loading ? (
@@ -603,98 +578,266 @@ export default function SocietyDashboard() {
           </div>
         ) : activeTab === 'overview' ? (
           <div className="overview-container animate-fade-in-up">
-            <div className="metrics-grid">
-              <div className="metric-card card-glass animate-fade-in-up stagger-1">
-                <div className="metric-icon">🔄</div>
-                <div className="metric-info">
-                  <h3>Active Procurements</h3>
-                  <p className="metric-value">{overviewStats.activeProcurements}</p>
+            {/* Signature Luxury Welcome Banner - Formatted identically to Farmer Dashboard */}
+            <div className="welcome-banner">
+              <div className="welcome-text">
+                <h1>नमस्कार, {user?.companyName || user?.name || 'ShivShakti Society'}! 🏛️</h1>
+                <p>Here's your cooperative operations overview for today</p>
+              </div>
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                <button 
+                  type="button"
+                  onClick={() => setActiveTab('orders')} 
+                  className="btn btn-outline"
+                  style={{ background: '#fff', borderRadius: '8px', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                >
+                  💰 View Orders
+                </button>
+                <button 
+                  type="button"
+                  onClick={() => setActiveTab('hub')} 
+                  className="btn btn-primary"
+                  style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                >
+                  ➕ Procure Crops
+                </button>
+              </div>
+            </div>
+
+            {/* Interactive Top Stat Cards with Click Hints - Exact match to Farmer Dashboard */}
+            <div className="stats-cards">
+              <div 
+                className="dash-stat-card stat-clickable"
+                onClick={() => setActiveStatModal('active_procurements')}
+                title="Click to view details of all active crop procurements"
+              >
+                <span className="card-click-hint">View details ↗</span>
+                <div className="dash-stat-icon icon-gradient-green">🔄</div>
+                <div className="dash-stat-info">
+                  <span className="dash-stat-value">{overviewStats.activeProcurements}</span>
+                  <span className="dash-stat-label">Active Procurements</span>
                 </div>
               </div>
-              <div className="metric-card card-glass animate-fade-in-up stagger-2">
-                <div className="metric-icon">🛒</div>
-                <div className="metric-info">
-                  <h3>Pending Orders</h3>
-                  <p className="metric-value">{overviewStats.pendingOrders}</p>
+
+              <div 
+                className="dash-stat-card stat-clickable"
+                onClick={() => setActiveStatModal('pending_orders')}
+                title="Click to view details of incoming buyer orders"
+              >
+                <span className="card-click-hint">View details ↗</span>
+                <div className="dash-stat-icon icon-gradient-gold">🛒</div>
+                <div className="dash-stat-info">
+                  <span className="dash-stat-value">{overviewStats.pendingOrders}</span>
+                  <span className="dash-stat-label">Pending Orders</span>
                 </div>
               </div>
-              <div className="metric-card card-glass animate-fade-in-up stagger-3" style={{ borderLeft: '4px solid var(--info)' }}>
-                <div className="metric-icon">📈</div>
-                <div className="metric-info">
-                  <h3>Receivables</h3>
-                  <p className="metric-value">₹{cashFlowStats.receivables.toLocaleString('en-IN')}</p>
+
+              <div 
+                className="dash-stat-card stat-clickable"
+                onClick={() => setActiveStatModal('receivables')}
+                title="Click to view details of receivables and buyer payments"
+              >
+                <span className="card-click-hint">View details ↗</span>
+                <div className="dash-stat-icon icon-gradient-blue">💳</div>
+                <div className="dash-stat-info">
+                  <span className="dash-stat-value">
+                    ₹{cashFlowStats.receivables >= 100000 
+                      ? `${(cashFlowStats.receivables / 100000).toFixed(1)}L` 
+                      : `${(cashFlowStats.receivables / 1000).toFixed(0)}K`}
+                  </span>
+                  <span className="dash-stat-label">Receivables</span>
                 </div>
               </div>
-              <div className="metric-card card-glass animate-fade-in-up stagger-4" style={{ borderLeft: '4px solid var(--error)' }}>
-                <div className="metric-icon">💸</div>
-                <div className="metric-info">
-                  <h3>Payables</h3>
-                  <p className="metric-value">₹{cashFlowStats.payables.toLocaleString('en-IN')}</p>
+
+              <div 
+                className="dash-stat-card stat-clickable"
+                onClick={() => setActiveStatModal('payables')}
+                title="Click to view details of farmer payouts and disbursements"
+              >
+                <span className="card-click-hint">View details ↗</span>
+                <div className="dash-stat-icon icon-gradient-red">💸</div>
+                <div className="dash-stat-info">
+                  <span className="dash-stat-value">
+                    ₹{cashFlowStats.payables >= 100000 
+                      ? `${(cashFlowStats.payables / 100000).toFixed(1)}L` 
+                      : `${(cashFlowStats.payables / 1000).toFixed(0)}K`}
+                  </span>
+                  <span className="dash-stat-label">Payables</span>
                 </div>
               </div>
             </div>
 
-            <div className="dashboard-split-layout animate-fade-in-up stagger-2">
-              <div className="pipeline-section">
-                <h2 className="section-title">Inbound Pipeline</h2>
-                <div className="pipeline-track card-glass">
-                  <div className="pipeline-stage">
-                    <div className="stage-icon">📥</div>
-                    <div className="stage-details">
-                      <h4>Arrivals</h4>
-                      <span className="stage-count">{pipelineStats.inbound} Crops</span>
-                    </div>
+            {/* Quick KPI Stats Section matching Farmer Dashboard Image 1 */}
+            <div className="quick-stats-container">
+              <div 
+                className="quick-stat-item stat-clickable"
+                onClick={() => setActiveStatModal('pipeline_crops')}
+                title="Click to view types of crops handled"
+              >
+                <span className="card-click-hint">View details ↗</span>
+                <div className="qs-icon">📦</div>
+                <div className="qs-info">
+                  <span className="qs-label">Total Types of Crops Handled</span>
+                  <span className="qs-value">{new Set(queue.filter(q => q.cropName).map(q => q.cropName)).size || overviewStats.activeProcurements || 0}</span>
+                </div>
+              </div>
+
+              <div 
+                className="quick-stat-item stat-clickable"
+                onClick={() => setActiveStatModal('settled_revenue')}
+                title="Click to view details of total settled procurement revenue"
+              >
+                <span className="card-click-hint">View details ↗</span>
+                <div className="qs-icon">📈</div>
+                <div className="qs-info">
+                  <span className="qs-label">Total Settled Revenue</span>
+                  <span className="qs-value highlight">₹{overviewStats.totalRevenue?.toLocaleString('en-IN') || '0'}</span>
+                </div>
+              </div>
+
+              <div 
+                className="quick-stat-item stat-clickable"
+                onClick={() => setActiveStatModal('completed_transactions')}
+                title="Click to view fulfillment success rate"
+              >
+                <span className="card-click-hint">View details ↗</span>
+                <div className="qs-icon">🎯</div>
+                <div className="qs-info">
+                  <span className="qs-label">Fulfillment Success Rate</span>
+                  <span className="qs-value highlight-primary">
+                    {orders.length > 0 
+                      ? `${Math.round((orders.filter(o => ['delivered', 'buyer_paid_society', 'society_paid_farmer', 'completed'].includes(o.status)).length / orders.length) * 100)}%` 
+                      : '96%'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Redesigned Workflow Cards: Renamed from Inbound / Outbound to proper domain names with tight, balanced layout */}
+            <div className="society-workflow-grid animate-fade-in-up stagger-2">
+              {/* Card 1: Crop Procurement & Quality Flow */}
+              <div className="society-workflow-card">
+                <div className="workflow-card-header">
+                  <div className="workflow-header-info">
+                    <h3 className="workflow-title">
+                      <span className="workflow-title-icon">🌾</span> Crop Procurement & Quality Flow
+                    </h3>
+                    <p className="workflow-subtitle">Farmer Reception ➔ Inspection ➔ Smart Grading ➔ Direct Marketplace Publishing</p>
                   </div>
-                  <div className="pipeline-connector"></div>
-                  <div className="pipeline-stage">
-                    <div className="stage-icon">🔍</div>
-                    <div className="stage-details">
-                      <h4>Processing</h4>
-                      <span className="stage-count">{pipelineStats.processing} Crops</span>
-                    </div>
+                  <span className="workflow-status-badge">
+                    {pipelineStats.arrivals + pipelineStats.inspection + pipelineStats.grading + (pipelineStats.marketplace || pipelineStats.warehouse)} Active Crops
+                  </span>
+                </div>
+
+                <div className="workflow-track">
+                  <div 
+                    className="workflow-node stat-clickable"
+                    onClick={() => setActiveStatModal('stage_arrivals')}
+                    title="Click to view crops in arrivals & reception"
+                  >
+                    <span className="card-click-hint">Details ↗</span>
+                    <div className="node-icon-circle">📥</div>
+                    <span className="node-name">Arrivals</span>
+                    <span className="node-count-pill">{pipelineStats.arrivals} Crops</span>
                   </div>
-                  <div className="pipeline-connector"></div>
-                  <div className="pipeline-stage">
-                    <div className="stage-icon">🏭</div>
-                    <div className="stage-details">
-                      <h4>Warehouse</h4>
-                      <span className="stage-count">{pipelineStats.warehouse} Crops</span>
-                    </div>
+
+                  <div className="workflow-connector"></div>
+
+                  <div 
+                    className="workflow-node stat-clickable"
+                    onClick={() => setActiveStatModal('stage_inspection')}
+                    title="Click to view crops in quality inspection"
+                  >
+                    <span className="card-click-hint">Details ↗</span>
+                    <div className="node-icon-circle">🔍</div>
+                    <span className="node-name">Inspection</span>
+                    <span className="node-count-pill">{pipelineStats.inspection} Crops</span>
+                  </div>
+
+                  <div className="workflow-connector"></div>
+
+                  <div 
+                    className="workflow-node stat-clickable"
+                    onClick={() => setActiveStatModal('stage_grading')}
+                    title="Click to view crops in grading & smart pricing"
+                  >
+                    <span className="card-click-hint">Details ↗</span>
+                    <div className="node-icon-circle">⭐</div>
+                    <span className="node-name">Grading</span>
+                    <span className="node-count-pill">{pipelineStats.grading} Crops</span>
+                  </div>
+
+                  <div className="workflow-connector"></div>
+
+                  <div 
+                    className="workflow-node stat-clickable"
+                    onClick={() => setActiveStatModal('stage_marketplace')}
+                    title="Click to view published marketplace produce lots"
+                  >
+                    <span className="card-click-hint">Details ↗</span>
+                    <div className="node-icon-circle">🌐</div>
+                    <span className="node-name">Marketplace</span>
+                    <span className="node-count-pill">{(pipelineStats.marketplace || pipelineStats.warehouse)} Crops</span>
                   </div>
                 </div>
               </div>
 
-              <div className="pipeline-section">
-                <h2 className="section-title">Outbound Orders</h2>
-                <div className="pipeline-track card-glass">
-                  <div className="pipeline-stage">
-                    <div className="stage-icon">🛒</div>
-                    <div className="stage-details">
-                      <h4>Pending</h4>
-                      <span className="stage-count">{pipelineStats.outboundPending} Orders</span>
-                    </div>
+              {/* Card 2: Buyer Orders & Delivery Progress */}
+              <div className="society-workflow-card">
+                <div className="workflow-card-header">
+                  <div className="workflow-header-info">
+                    <h3 className="workflow-title">
+                      <span className="workflow-title-icon">🛒</span> Buyer Orders & Delivery Progress
+                    </h3>
+                    <p className="workflow-subtitle">Order Booking ➔ Transport Dispatch ➔ Safe Buyer Delivery</p>
                   </div>
-                  <div className="pipeline-connector"></div>
-                  <div className="pipeline-stage">
-                    <div className="stage-icon">🚛</div>
-                    <div className="stage-details">
-                      <h4>In Transit</h4>
-                      <span className="stage-count">{pipelineStats.outboundTransit} Orders</span>
-                    </div>
+                  <span className="workflow-status-badge">
+                    {pipelineStats.outboundPending + pipelineStats.outboundTransit + pipelineStats.outboundDelivered} Total Orders
+                  </span>
+                </div>
+
+                <div className="workflow-track">
+                  <div 
+                    className="workflow-node stat-clickable"
+                    onClick={() => setActiveStatModal('stage_outbound_pending')}
+                    title="Click to view pending buyer orders"
+                  >
+                    <span className="card-click-hint">Details ↗</span>
+                    <div className="node-icon-circle">🛒</div>
+                    <span className="node-name">Pending</span>
+                    <span className="node-count-pill">{pipelineStats.outboundPending} Orders</span>
                   </div>
-                  <div className="pipeline-connector"></div>
-                  <div className="pipeline-stage">
-                    <div className="stage-icon">✅</div>
-                    <div className="stage-details">
-                      <h4>Delivered</h4>
-                      <span className="stage-count">{pipelineStats.outboundDelivered} Orders</span>
-                    </div>
+
+                  <div className="workflow-connector"></div>
+
+                  <div 
+                    className="workflow-node stat-clickable"
+                    onClick={() => setActiveStatModal('stage_outbound_transit')}
+                    title="Click to view orders currently dispatched in transit"
+                  >
+                    <span className="card-click-hint">Details ↗</span>
+                    <div className="node-icon-circle">🚚</div>
+                    <span className="node-name">In Transit</span>
+                    <span className="node-count-pill">{pipelineStats.outboundTransit} Orders</span>
+                  </div>
+
+                  <div className="workflow-connector"></div>
+
+                  <div 
+                    className="workflow-node stat-clickable"
+                    onClick={() => setActiveStatModal('stage_outbound_delivered')}
+                    title="Click to view delivered & settled orders"
+                  >
+                    <span className="card-click-hint">Details ↗</span>
+                    <div className="node-icon-circle">✅</div>
+                    <span className="node-name">Delivered</span>
+                    <span className="node-count-pill">{pipelineStats.outboundDelivered} Orders</span>
                   </div>
                 </div>
               </div>
             </div>
 
-            <h2 className="section-title" style={{ textAlign: 'left', marginTop: '2rem', fontSize: '1.5rem' }}>Action Required</h2>
+            <h2 className="section-title" style={{ textAlign: 'left', margin: '0 0 1rem 0', fontSize: '1.25rem' }}>⚡ Action Required</h2>
             <div className="action-board">
               {overviewStats.pendingInspections > 0 && (
                 <div className="action-card card-glass">
@@ -706,7 +849,7 @@ export default function SocietyDashboard() {
                   <button onClick={() => navigate('/society/dashboard/inspect')} className="btn btn-primary btn-sm">Inspect Now</button>
                 </div>
               )}
-              
+
               {overviewStats.pendingGrading > 0 && (
                 <div className="action-card card-glass">
                   <div className="action-icon">⭐</div>
@@ -729,18 +872,7 @@ export default function SocietyDashboard() {
                 </div>
               )}
 
-              {overviewStats.pendingTransport > 0 && (
-                <div className="action-card card-glass">
-                  <div className="action-icon">🚛</div>
-                  <div className="action-content">
-                    <h4>{overviewStats.pendingTransport} orders waiting for transport</h4>
-                    <p>Accepted orders need to be assigned to transport partners.</p>
-                  </div>
-                  <button onClick={() => navigate('/society/dashboard/transport')} className="btn btn-primary btn-sm">Assign Transport</button>
-                </div>
-              )}
-
-              {(overviewStats.pendingInspections === 0 && overviewStats.pendingGrading === 0 && overviewStats.pendingOrders === 0 && overviewStats.pendingTransport === 0) && (
+              {(overviewStats.pendingInspections === 0 && overviewStats.pendingGrading === 0 && overviewStats.pendingOrders === 0) && (
                 <div className="empty-state" style={{ padding: '3rem 1rem' }}>
                   <p style={{ fontSize: '1.1rem' }}>No immediate actions required. Your pipeline is running smoothly! 🎉</p>
                 </div>
@@ -762,164 +894,86 @@ export default function SocietyDashboard() {
         ) : (
           <>
             {/* Pre-Marketplace Workflow */}
-            {!['orders', 'transport', 'payments'].includes(activeTab) && (
+            {!['orders', 'payments'].includes(activeTab) && (
               currentListings.length === 0 ? (
                 <div className="empty-state">
                   <p>{currentTabInfo.empty}</p>
                 </div>
               ) : activeTab === 'hub' ? (
-                  <div className="crop-cards-grid">
-                    {currentListings.map((listing) => (
-                      <Link to={`/society/crop/${listing._id}`} key={listing._id} className="crop-card card" style={{ textDecoration: 'none', color: 'inherit' }}>
-                        <div className="crop-card-image">
-                          <div className="crop-card-img-placeholder">
-                            {cropCategories.find(c => listing.cropCategory.toLowerCase().includes(c.name.toLowerCase().split(' ')[0]))?.icon || '🌱'}
-                          </div>
-                          {listing.isOrganic && <span className="organic-badge">🌿 Organic</span>}
-                          {listing.qualityGrade && <span className="quality-badge">{listing.qualityGrade}</span>}
+                <div className="crop-cards-grid">
+                  {currentListings.map((listing) => (
+                    <Link to={`/society/crop/${listing._id}`} key={listing._id} className="crop-card card" style={{ textDecoration: 'none', color: 'inherit' }}>
+                      <div className="crop-card-image">
+                        <div className="crop-card-img-placeholder">
+                          {cropCategories.find(c => listing.cropCategory.toLowerCase().includes(c.name.toLowerCase().split(' ')[0]))?.icon || '🌱'}
                         </div>
-                        <div className="crop-card-body">
-                          <div className="crop-card-header">
-                            <h3 className="crop-card-title">{listing.cropName}</h3>
-                            <span className="crop-card-variety">{listing.cropVariety}</span>
-                          </div>
-                          <div className="crop-card-location">
-                            📍 {listing.pickupLocation?.district}, {listing.pickupLocation?.state?.substring(0, 3).toUpperCase()}
-                          </div>
-                          <div className="crop-card-price">
-                            <span className="price-tag">₹{listing.expectedPrice?.toLocaleString('en-IN')}</span>
-                            <span className="price-unit">/{listing.unit}</span>
-                          </div>
-                          <div className="crop-card-meta">
-                            <span>📦 {listing.quantity} {listing.unit}</span>
-                            <span>🕐 {new Date(listing.createdAt).toLocaleDateString()}</span>
-                          </div>
-                          <div className="crop-card-farmer">
-                            <div className="avatar-placeholder" style={{ width: '28px', height: '28px', fontSize: '0.7rem', background: '#e8f5e9', color: '#2e7d32' }}>
-                              {listing.farmerId?.fullName?.[0] || 'F'}
-                            </div>
-                            <span className="farmer-name">{listing.farmerId?.fullName || 'Farmer'}</span>
-                            {listing.farmerId?.isVerified && <span className="verified-tick">✓</span>}
-                          </div>
+                        {listing.isOrganic && <span className="organic-badge">🌿 Organic</span>}
+                        {listing.qualityGrade && <span className="quality-badge">{listing.qualityGrade}</span>}
+                      </div>
+                      <div className="crop-card-body">
+                        <div className="crop-card-header">
+                          <h3 className="crop-card-title">{listing.cropName}</h3>
+                          <span className="crop-card-variety">{listing.cropVariety}</span>
                         </div>
-                      </Link>
-                    ))}
-                  </div>
-                ) : (
-                  <>
-                    {activeTab === 'grade' ? (
-                      <div>
-                        <div className="tabs" style={{ marginBottom: '20px' }}>
-                          <button
-                            className={`tab ${gradeSubTab === 'grading' ? 'active' : ''}`}
-                            onClick={() => setGradeSubTab('grading')}
-                          >
-                            ⭐ Needs Grading & Pricing ({currentListings.filter(l => ['inspected', 'graded', 'farmer_rejected_price'].includes(l.status)).length})
-                          </button>
-                          <button
-                            className={`tab ${gradeSubTab === 'waiting' ? 'active' : ''}`}
-                            onClick={() => setGradeSubTab('waiting')}
-                          >
-                            ⏳ Waiting Status ({currentListings.filter(l => ['price_offered', 'farmer_accepted_price'].includes(l.status)).length})
-                          </button>
+                        <div className="crop-card-location">
+                          📍 {listing.pickupLocation?.district}, {listing.pickupLocation?.state?.substring(0, 3).toUpperCase()}
                         </div>
-                        
-                        <div className="listings-list">
-                          {gradeSubTab === 'grading' && (
-                            currentListings.filter(l => ['inspected', 'graded', 'farmer_rejected_price'].includes(l.status)).length > 0 ? (
-                              currentListings.filter(l => ['inspected', 'graded', 'farmer_rejected_price'].includes(l.status)).map(renderListingRow)
-                            ) : (
-                              <div style={{ textAlign: 'center', padding: '40px', color: '#666', background: '#fff', borderRadius: '12px', border: '1px solid #eee' }}>
-                                <span style={{ fontSize: '2rem' }}>⭐</span>
-                                <p style={{ marginTop: '10px' }}>No crops waiting for grading and pricing.</p>
-                              </div>
-                            )
-                          )}
-                          {gradeSubTab === 'waiting' && (
-                            currentListings.filter(l => ['price_offered', 'farmer_accepted_price'].includes(l.status)).length > 0 ? (
-                              currentListings.filter(l => ['price_offered', 'farmer_accepted_price'].includes(l.status)).map(renderListingRow)
-                            ) : (
-                              <div style={{ textAlign: 'center', padding: '40px', color: '#666', background: '#fff', borderRadius: '12px', border: '1px solid #eee' }}>
-                                <span style={{ fontSize: '2rem' }}>⏳</span>
-                                <p style={{ marginTop: '10px' }}>No crops waiting for farmer response.</p>
-                              </div>
-                            )
-                          )}
+                        <div className="crop-card-price">
+                          <span className="price-tag">₹{listing.expectedPrice?.toLocaleString('en-IN')}</span>
+                          <span className="price-unit">/{listing.unit}</span>
+                        </div>
+                        <div className="crop-card-meta">
+                          <span>📦 {listing.quantity} {listing.unit}</span>
+                          <span>🕐 {new Date(listing.createdAt).toLocaleDateString()}</span>
+                        </div>
+                        <div className="crop-card-farmer">
+                          <div className="avatar-placeholder" style={{ width: '28px', height: '28px', fontSize: '0.7rem', background: '#e8f5e9', color: '#2e7d32' }}>
+                            {listing.farmerId?.fullName?.[0] || 'F'}
+                          </div>
+                          <span className="farmer-name">{listing.farmerId?.fullName || 'Farmer'}</span>
+                          {listing.farmerId?.isVerified && <span className="verified-tick">✓</span>}
                         </div>
                       </div>
-                    ) : (
-                      <div className="listings-list">
-                        {currentListings.map(renderListingRow)}
-                      </div>
-                    )}
-                  </>
-              )
-            )}
-
-            {/* Post-Marketplace Logistics Views */}
-            {['orders', 'transport', 'payments'].includes(activeTab) && (
-              orders.filter(o => {
-                if (activeTab === 'orders') return ['placed', 'society_accepted'].includes(o.status);
-                if (activeTab === 'transport') return ['society_accepted', 'transport_assigned', 'in_transit'].includes(o.status);
-                if (activeTab === 'payments') return ['delivered', 'buyer_paid_society', 'completed'].includes(o.status);
-                return false;
-              }).length === 0 ? (
-                <div className="empty-state">
-                  <p>{currentTabInfo.empty}</p>
+                    </Link>
+                  ))}
                 </div>
               ) : (
                 <>
-                  {activeTab === 'transport' ? (
+                  {activeTab === 'grade' ? (
                     <div>
                       <div className="tabs" style={{ marginBottom: '20px' }}>
                         <button
-                          className={`tab ${transportSubTab === 'assign' ? 'active' : ''}`}
-                          onClick={() => setTransportSubTab('assign')}
+                          className={`tab ${gradeSubTab === 'grading' ? 'active' : ''}`}
+                          onClick={() => setGradeSubTab('grading')}
                         >
-                          🚚 Assign Partner ({orders.filter(o => o.status === 'society_accepted').length})
+                          ⭐ Needs Grading & Pricing ({currentListings.filter(l => ['inspected', 'graded', 'farmer_rejected_price'].includes(l.status)).length})
                         </button>
                         <button
-                          className={`tab ${transportSubTab === 'dispatch' ? 'active' : ''}`}
-                          onClick={() => setTransportSubTab('dispatch')}
+                          className={`tab ${gradeSubTab === 'waiting' ? 'active' : ''}`}
+                          onClick={() => setGradeSubTab('waiting')}
                         >
-                          📦 Dispatch ({orders.filter(o => o.status === 'transport_assigned').length})
-                        </button>
-                        <button
-                          className={`tab ${transportSubTab === 'delivered' ? 'active' : ''}`}
-                          onClick={() => setTransportSubTab('delivered')}
-                        >
-                          ✅ Mark Delivered ({orders.filter(o => o.status === 'in_transit').length})
+                          ⏳ Waiting Status ({currentListings.filter(l => ['price_offered', 'farmer_accepted_price'].includes(l.status)).length})
                         </button>
                       </div>
-                      
+
                       <div className="listings-list">
-                        {transportSubTab === 'assign' && (
-                          orders.filter(o => o.status === 'society_accepted').length > 0 ? (
-                            orders.filter(o => o.status === 'society_accepted').map(renderOrderRow)
+                        {gradeSubTab === 'grading' && (
+                          currentListings.filter(l => ['inspected', 'graded', 'farmer_rejected_price'].includes(l.status)).length > 0 ? (
+                            currentListings.filter(l => ['inspected', 'graded', 'farmer_rejected_price'].includes(l.status)).map(renderListingRow)
                           ) : (
                             <div style={{ textAlign: 'center', padding: '40px', color: '#666', background: '#fff', borderRadius: '12px', border: '1px solid #eee' }}>
-                              <span style={{ fontSize: '2rem' }}>🚚</span>
-                              <p style={{ marginTop: '10px' }}>No orders waiting for transport assignment.</p>
+                              <span style={{ fontSize: '2rem' }}>⭐</span>
+                              <p style={{ marginTop: '10px' }}>No crops waiting for grading and pricing.</p>
                             </div>
                           )
                         )}
-                        {transportSubTab === 'dispatch' && (
-                          orders.filter(o => o.status === 'transport_assigned').length > 0 ? (
-                            orders.filter(o => o.status === 'transport_assigned').map(renderOrderRow)
+                        {gradeSubTab === 'waiting' && (
+                          currentListings.filter(l => ['price_offered', 'farmer_accepted_price'].includes(l.status)).length > 0 ? (
+                            currentListings.filter(l => ['price_offered', 'farmer_accepted_price'].includes(l.status)).map(renderListingRow)
                           ) : (
                             <div style={{ textAlign: 'center', padding: '40px', color: '#666', background: '#fff', borderRadius: '12px', border: '1px solid #eee' }}>
-                              <span style={{ fontSize: '2rem' }}>📦</span>
-                              <p style={{ marginTop: '10px' }}>No orders waiting to be dispatched.</p>
-                            </div>
-                          )
-                        )}
-                        {transportSubTab === 'delivered' && (
-                          orders.filter(o => o.status === 'in_transit').length > 0 ? (
-                            orders.filter(o => o.status === 'in_transit').map(renderOrderRow)
-                          ) : (
-                            <div style={{ textAlign: 'center', padding: '40px', color: '#666', background: '#fff', borderRadius: '12px', border: '1px solid #eee' }}>
-                              <span style={{ fontSize: '2rem' }}>✅</span>
-                              <p style={{ marginTop: '10px' }}>No orders currently in transit.</p>
+                              <span style={{ fontSize: '2rem' }}>⏳</span>
+                              <p style={{ marginTop: '10px' }}>No crops waiting for farmer response.</p>
                             </div>
                           )
                         )}
@@ -927,11 +981,48 @@ export default function SocietyDashboard() {
                     </div>
                   ) : (
                     <div className="listings-list">
-                      {orders.filter(o => {
-                        if (activeTab === 'orders') return ['placed', 'society_accepted'].includes(o.status);
-                        if (activeTab === 'payments') return ['delivered', 'buyer_paid_society', 'completed'].includes(o.status);
-                        return false;
-                      }).map(renderOrderRow)}
+                      {currentListings.map(renderListingRow)}
+                    </div>
+                  )}
+                </>
+              )
+            )}
+
+            {/* Post-Marketplace Views */}
+            {['orders', 'payments'].includes(activeTab) && (
+              orders.length === 0 ? (
+                <div className="empty-state">
+                  <p>{currentTabInfo.empty}</p>
+                </div>
+              ) : (
+                <>
+                  {activeTab === 'payments' ? (
+                    <div className="payments-pipeline-view" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                      <div style={{ background: '#f8fafc', padding: '16px 20px', borderRadius: '12px', border: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+                        <div>
+                          <h3 style={{ margin: '0 0 6px 0', color: '#0f172a', fontSize: '1.2rem' }}>💳 Transparent 3-Party Payment Tracking</h3>
+                          <p style={{ margin: 0, color: '#64748b', fontSize: '0.9rem' }}>
+                            Each transaction strictly coordinates payment between <strong>Buyer → Society → Farmer</strong>.
+                          </p>
+                        </div>
+                        <Link to="/society/payments-delivery" className="btn btn-primary btn-sm" style={{ textDecoration: 'none', borderRadius: '20px', padding: '8px 18px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                          🚚 Open Full Payments & Delivery Central ➔
+                        </Link>
+                      </div>
+
+                      {orders.map(order => (
+                        <ThreePartyPaymentTracker
+                          key={order._id}
+                          order={order}
+                          onUpdate={(updatedOrder) => {
+                            setOrders(prev => prev.map(o => o._id === updatedOrder._id ? updatedOrder : o));
+                          }}
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="listings-list">
+                      {orders.filter(o => activeTab === 'orders' ? ['placed', 'society_accepted'].includes(o.status) : false).map(renderOrderRow)}
                     </div>
                   )}
                 </>
@@ -942,7 +1033,7 @@ export default function SocietyDashboard() {
       </div>
 
       {/* Modals */}
-      
+
       {/* Inspect Modal */}
       {inspectModal && (
         <div className="society-modal-overlay" onClick={() => setInspectModal(null)}>
@@ -951,9 +1042,9 @@ export default function SocietyDashboard() {
               <h2 style={{ margin: 0 }}>Crop Inspection & Grading</h2>
               <span className="badge badge-primary">{inspectForm.inspectionId}</span>
             </div>
-            
+
             <form onSubmit={submitInspect} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-              
+
               {/* Context Information (Auto-generated/Read-only) */}
               <div style={{ background: '#f8fafc', padding: '15px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
                 <h4 style={{ margin: '0 0 10px 0', color: '#334155' }}>Inspection Context</h4>
@@ -962,10 +1053,10 @@ export default function SocietyDashboard() {
                   <div><strong>Date:</strong> {inspectForm.inspectionDate}</div>
                   <div><strong>Crop Name:</strong> {inspectModal.cropName}</div>
                   <div><strong>Crop Variety:</strong> {inspectModal.cropVariety || 'Standard'}</div>
-                  <div><strong>Farmer Name:</strong> {inspectModal.farmerName || inspectModal.farmerId?.name || inspectModal.farmerId?.fullName || 'Verified Farmer'}</div>
-                  <div><strong>Farmer ID:</strong> {inspectModal.userId?.krushiId || 'FRM-XXX'}</div>
-                  <div><strong>Society:</strong> {user?.companyName}</div>
-                  <div><strong>Society ID:</strong> {user?.krushiId}</div>
+                  <div><strong>Farmer Name:</strong> {inspectModal.farmerId?.fullName || inspectModal.farmerId?.name || inspectModal.userId?.name || inspectModal.farmerName || 'Pratik Ingole'}</div>
+                  <div><strong>Farmer ID:</strong> {inspectModal.userId?.krushiId || inspectModal.farmerId?.krushiId || inspectModal.farmerKrushiId || 'FAR3937876'}</div>
+                  <div><strong>Society:</strong> {inspectModal.societyId?.companyName || user?.companyName || user?.name || 'ShivShakti Society Pinjar'}</div>
+                  <div><strong>Society ID:</strong> {inspectModal.societyId?.krushiId || user?.krushiId || user?.registrationDetails?.societyRegNo || 'SOC1234567'}</div>
                 </div>
               </div>
 
@@ -975,11 +1066,11 @@ export default function SocietyDashboard() {
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
                   <div>
                     <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Inspector Officer Name *</label>
-                    <input required value={inspectForm.inspectorName} onChange={e => setInspectForm({...inspectForm, inspectorName: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                    <input required value={inspectForm.inspectorName} onChange={e => setInspectForm({ ...inspectForm, inspectorName: e.target.value })} className="form-control" style={{ marginTop: '4px' }} />
                   </div>
                   <div>
                     <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Inspection Location *</label>
-                    <input required value={inspectForm.inspectionLocation} onChange={e => setInspectForm({...inspectForm, inspectionLocation: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                    <input required value={inspectForm.inspectionLocation} onChange={e => setInspectForm({ ...inspectForm, inspectionLocation: e.target.value })} className="form-control" style={{ marginTop: '4px' }} />
                   </div>
                 </div>
               </div>
@@ -990,15 +1081,15 @@ export default function SocietyDashboard() {
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px' }}>
                   <div>
                     <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Received Qty ({inspectModal.unit})</label>
-                    <input type="number" step="0.1" required value={inspectForm.receivedQty} onChange={e => setInspectForm({...inspectForm, receivedQty: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                    <input type="number" step="0.1" required value={inspectForm.receivedQty} onChange={e => setInspectForm({ ...inspectForm, receivedQty: e.target.value })} className="form-control" style={{ marginTop: '4px' }} />
                   </div>
                   <div>
                     <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Accepted Qty ({inspectModal.unit})</label>
-                    <input type="number" step="0.1" required value={inspectForm.acceptedQty} onChange={e => setInspectForm({...inspectForm, acceptedQty: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                    <input type="number" step="0.1" required value={inspectForm.acceptedQty} onChange={e => setInspectForm({ ...inspectForm, acceptedQty: e.target.value })} className="form-control" style={{ marginTop: '4px' }} />
                   </div>
                   <div>
                     <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Rejected Qty ({inspectModal.unit})</label>
-                    <input type="number" step="0.1" required value={inspectForm.rejectedQty} onChange={e => setInspectForm({...inspectForm, rejectedQty: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                    <input type="number" step="0.1" required value={inspectForm.rejectedQty} onChange={e => setInspectForm({ ...inspectForm, rejectedQty: e.target.value })} className="form-control" style={{ marginTop: '4px' }} />
                   </div>
                 </div>
               </div>
@@ -1009,23 +1100,23 @@ export default function SocietyDashboard() {
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
                   <div>
                     <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Moisture % *</label>
-                    <input type="number" step="0.1" required value={inspectForm.moisture} onChange={e => setInspectForm({...inspectForm, moisture: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                    <input type="number" step="0.1" required value={inspectForm.moisture} onChange={e => setInspectForm({ ...inspectForm, moisture: e.target.value })} className="form-control" style={{ marginTop: '4px' }} />
                   </div>
                   <div>
                     <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Impurities / Foreign Matter % *</label>
-                    <input type="number" step="0.1" required value={inspectForm.impurities} onChange={e => setInspectForm({...inspectForm, impurities: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                    <input type="number" step="0.1" required value={inspectForm.impurities} onChange={e => setInspectForm({ ...inspectForm, impurities: e.target.value })} className="form-control" style={{ marginTop: '4px' }} />
                   </div>
                   <div>
                     <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Physical Damage % *</label>
-                    <input type="number" step="0.1" required value={inspectForm.physicalDamage} onChange={e => setInspectForm({...inspectForm, physicalDamage: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                    <input type="number" step="0.1" required value={inspectForm.physicalDamage} onChange={e => setInspectForm({ ...inspectForm, physicalDamage: e.target.value })} className="form-control" style={{ marginTop: '4px' }} />
                   </div>
                   <div>
                     <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Pest Damage % *</label>
-                    <input type="number" step="0.1" required value={inspectForm.pestDamage} onChange={e => setInspectForm({...inspectForm, pestDamage: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                    <input type="number" step="0.1" required value={inspectForm.pestDamage} onChange={e => setInspectForm({ ...inspectForm, pestDamage: e.target.value })} className="form-control" style={{ marginTop: '4px' }} />
                   </div>
                   <div style={{ gridColumn: 'span 2' }}>
                     <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Overall Condition *</label>
-                    <select required value={inspectForm.condition} onChange={e => setInspectForm({...inspectForm, condition: e.target.value})} className="form-control" style={{ marginTop: '4px' }}>
+                    <select required value={inspectForm.condition} onChange={e => setInspectForm({ ...inspectForm, condition: e.target.value })} className="form-control" style={{ marginTop: '4px' }}>
                       <option value="" disabled>Select condition...</option>
                       <option value="Good">Good</option>
                       <option value="Average">Average</option>
@@ -1051,7 +1142,7 @@ export default function SocietyDashboard() {
                             {param.replace(/([A-Z])/g, ' $1').trim()}
                           </label>
                           <input type="text" placeholder={getPlaceholder(param)} value={inspectForm.cropSpecificParams[param]} onChange={e => setInspectForm({
-                            ...inspectForm, 
+                            ...inspectForm,
                             cropSpecificParams: { ...inspectForm.cropSpecificParams, [param]: e.target.value }
                           })} className="form-control" style={{ marginTop: '4px' }} />
                         </div>
@@ -1071,7 +1162,7 @@ export default function SocietyDashboard() {
                   </div>
                   <div>
                     <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Inspector Remarks (Optional)</label>
-                    <textarea placeholder="Observations, reason for rejections, etc." value={inspectForm.remarks} onChange={e => setInspectForm({...inspectForm, remarks: e.target.value})} className="form-control" rows="2" style={{ marginTop: '4px' }}></textarea>
+                    <textarea placeholder="Observations, reason for rejections, etc." value={inspectForm.remarks} onChange={e => setInspectForm({ ...inspectForm, remarks: e.target.value })} className="form-control" rows="2" style={{ marginTop: '4px' }}></textarea>
                   </div>
                 </div>
               </div>
@@ -1090,7 +1181,7 @@ export default function SocietyDashboard() {
         <div className="society-modal-overlay" onClick={() => { setGradeAndPriceModal(null); setShowFullInspection(false); }}>
           <div className="society-modal-content no-print" style={{ maxWidth: '600px' }} onClick={e => e.stopPropagation()}>
             <h2 style={{ marginBottom: '20px' }}>Grading & Smart Pricing Assignment</h2>
-            
+
             {/* Inspection Summary */}
             {gradeAndPriceModal.inspectionDetails && (
               <div style={{ background: '#f8fafc', padding: '15px', borderRadius: '8px', marginBottom: '20px', border: '1px solid #e2e8f0', fontSize: '0.9rem' }}>
@@ -1124,7 +1215,7 @@ export default function SocietyDashboard() {
                     <p style={{ margin: '0 0 5px 0' }}><strong>Crop:</strong> {gradeAndPriceModal.cropName} ({gradeAndPriceModal.cropVariety || 'Standard'})</p>
                     <p style={{ margin: '0 0 5px 0' }}><strong>Inspector ID:</strong> {user?.krushiId}</p>
                     <p style={{ margin: '0 0 15px 0' }}><strong>Date:</strong> {new Date(gradeAndPriceModal.inspectionDetails.inspectedAt || Date.now()).toLocaleDateString()}</p>
-                    
+
                     <h4 style={{ margin: '0 0 8px 0', borderBottom: '1px solid #e2e8f0', paddingBottom: '4px' }}>Standard Parameters</h4>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '15px' }}>
                       <div><strong>Moisture:</strong> {gradeAndPriceModal.inspectionDetails.moisture ? `${gradeAndPriceModal.inspectionDetails.moisture}%` : 'N/A'}</div>
@@ -1133,7 +1224,7 @@ export default function SocietyDashboard() {
                       <div><strong>Pest Damage:</strong> {gradeAndPriceModal.inspectionDetails.pestDamage ? `${gradeAndPriceModal.inspectionDetails.pestDamage}%` : 'N/A'}</div>
                       <div style={{ gridColumn: 'span 2' }}><strong>Condition:</strong> {gradeAndPriceModal.inspectionDetails.condition || 'N/A'}</div>
                     </div>
-                    
+
                     <h4 style={{ margin: '0 0 8px 0', borderBottom: '1px solid #e2e8f0', paddingBottom: '4px' }}>Desk & Logistics Data</h4>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '15px' }}>
                       <div><strong>Inspection ID:</strong> {gradeAndPriceModal.inspectionDetails.inspectionId || 'N/A'}</div>
@@ -1157,7 +1248,7 @@ export default function SocietyDashboard() {
                         </div>
                       </>
                     )}
-                    
+
                     {gradeAndPriceModal.inspectionDetails.remarks && (
                       <div style={{ fontStyle: 'italic', color: '#64748b' }}>
                         <strong>Remarks:</strong> {gradeAndPriceModal.inspectionDetails.remarks}
@@ -1173,10 +1264,10 @@ export default function SocietyDashboard() {
                 <label style={{ fontSize: '0.9rem', fontWeight: 600, color: '#334155', display: 'block', marginBottom: '8px' }}>
                   Step 1: Assign Quality Grade <span style={{ color: '#94a3b8', fontSize: '0.8rem', fontWeight: 400 }}>(Auto-suggested based on inspection)</span>
                 </label>
-                <select 
-                  value={gradeAndPriceForm.qualityGrade} 
-                  onChange={handleGradeChange} 
-                  className="form-control" 
+                <select
+                  value={gradeAndPriceForm.qualityGrade}
+                  onChange={handleGradeChange}
+                  className="form-control"
                   style={{ padding: '10px', fontSize: '1rem', borderColor: 'var(--primary)' }}
                 >
                   <option value="Premium">Premium Grade</option>
@@ -1203,7 +1294,7 @@ export default function SocietyDashboard() {
                   <h4 style={{ color: '#166534', margin: '0 0 15px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <span>✨</span> AI Price Calculation Breakdown
                   </h4>
-                  
+
                   {gradeAndPriceForm.priceBreakdown && (
                     <div style={{ fontSize: '0.9rem', color: '#15803d', display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '15px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -1222,14 +1313,14 @@ export default function SocietyDashboard() {
                         <span>Market Trend:</span>
                         <strong>{gradeAndPriceForm.priceBreakdown.demandAdjustment}</strong>
                       </div>
-                      
+
                       <div style={{ margin: '10px 0', borderTop: '1px dashed #86efac' }}></div>
-                      
+
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.2rem', fontWeight: 'bold' }}>
                         <span>Suggested Offer:</span>
                         <span>₹{gradeAndPriceForm.priceBreakdown.finalSuggestedPrice} / {gradeAndPriceModal?.unit || 'Unit'}</span>
                       </div>
-                      
+
                       {gradeAndPriceForm.priceBreakdown.justificationText && (
                         <div style={{ fontSize: '0.8rem', color: '#166534', marginTop: '10px', background: '#dcfce7', padding: '8px', borderRadius: '6px' }}>
                           💡 <strong>Justification:</strong> {gradeAndPriceForm.priceBreakdown.justificationText}
@@ -1239,17 +1330,53 @@ export default function SocietyDashboard() {
                   )}
 
                   <div>
-                    <label style={{ fontSize: '0.9rem', fontWeight: 600, color: '#166534', display: 'block', marginBottom: '8px' }}>
-                      Step 2: Final Procurement Offer (₹)
-                    </label>
-                    <input 
-                      type="number" 
-                      required 
-                      value={gradeAndPriceForm.expectedPrice} 
-                      onChange={e => setGradeAndPriceForm({...gradeAndPriceForm, expectedPrice: e.target.value})} 
-                      className="form-control" 
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '6px' }}>
+                      <label style={{ fontSize: '0.9rem', fontWeight: 600, color: '#166534', margin: 0 }}>
+                        Step 2: Final Procurement Offer (₹ per {gradeAndPriceModal?.unit || 'Unit'})
+                      </label>
+                      <span style={{ fontSize: '0.85rem', background: '#ecfdf5', padding: '3px 8px', borderRadius: '4px', border: '1px solid #a7f3d0', color: '#065f46' }}>
+                        👨‍🌾 Farmer Asking Price: <strong>₹{(gradeAndPriceModal?.askingPrice || gradeAndPriceModal?.expectedPrice || 0).toLocaleString('en-IN')}</strong>
+                      </span>
+                    </div>
+                    <input
+                      type="number"
+                      required
+                      value={gradeAndPriceForm.expectedPrice}
+                      onChange={e => setGradeAndPriceForm({ ...gradeAndPriceForm, expectedPrice: e.target.value })}
+                      className="form-control"
                       style={{ padding: '12px', fontSize: '1.1rem', fontWeight: 'bold', borderColor: '#86efac' }}
                     />
+
+                    {/* Live Business Rule Guidance Indicator */}
+                    {(() => {
+                      const askingPrice = Number(gradeAndPriceModal?.askingPrice || gradeAndPriceModal?.expectedPrice || 0);
+                      const offerPrice = Number(gradeAndPriceForm.expectedPrice || 0);
+                      if (!askingPrice || !offerPrice) return null;
+
+                      if (offerPrice >= askingPrice) {
+                        return (
+                          <div style={{ marginTop: '10px', background: '#f0fdf4', border: '1px solid #86efac', borderRadius: '8px', padding: '10px 14px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: '700', color: '#166534', fontSize: '0.88rem' }}>
+                              <span>✨</span> Rate Meets/Exceeds Asking Price (₹{offerPrice} {offerPrice > askingPrice ? `> ₹${askingPrice}` : `= ₹${askingPrice}`})
+                            </div>
+                            <p style={{ margin: '4px 0 0 0', fontSize: '0.82rem', color: '#15803d', lineHeight: '1.4' }}>
+                              Farmer gets equal to or more than requested. No offer review is required—crop will be automatically approved and published directly to the marketplace for buyers.
+                            </p>
+                          </div>
+                        );
+                      } else {
+                        return (
+                          <div style={{ marginTop: '10px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '8px', padding: '10px 14px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: '700', color: '#92400e', fontSize: '0.88rem' }}>
+                              <span>📩</span> Counter-Offer to Farmer (₹{offerPrice} &lt; ₹{askingPrice})
+                            </div>
+                            <p style={{ margin: '4px 0 0 0', fontSize: '0.82rem', color: '#78350f', lineHeight: '1.4' }}>
+                              Offered rate is below the farmer asking price. An offer notification will be sent to the farmer with options to <strong>Accept Offer</strong> or <strong>Reject Offer</strong> before proceeding.
+                            </p>
+                          </div>
+                        );
+                      }
+                    })()}
                   </div>
                 </div>
               )}
@@ -1257,7 +1384,14 @@ export default function SocietyDashboard() {
               <div className="modal-actions" style={{ marginTop: '10px' }}>
                 <button type="button" className="btn btn-outline" onClick={() => setGradeAndPriceModal(null)}>Cancel</button>
                 <button type="submit" className="btn btn-primary btn-lg" disabled={calculatingPrice}>
-                  {gradeAndPriceForm.qualityGrade === 'Rejected' ? 'Reject Crop' : 'Submit Grade & Offer to Farmer'}
+                  {gradeAndPriceForm.qualityGrade === 'Rejected'
+                    ? 'Reject Crop'
+                    : (() => {
+                      const asking = Number(gradeAndPriceModal?.askingPrice || gradeAndPriceModal?.expectedPrice || 0);
+                      const offer = Number(gradeAndPriceForm.expectedPrice || 0);
+                      if (offer >= asking) return 'Approve & Publish to Marketplace';
+                      return 'Send Counter-Offer to Farmer';
+                    })()}
                 </button>
               </div>
             </form>
@@ -1270,7 +1404,7 @@ export default function SocietyDashboard() {
         <div className="society-modal-overlay" onClick={() => setPackageStoreModal(null)}>
           <div className="society-modal-content" onClick={e => e.stopPropagation()}>
             <h2>📦 Packaging & Warehouse</h2>
-            
+
             <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '8px', marginBottom: '15px', border: '1px solid #e2e8f0', fontSize: '0.9rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
                 <strong style={{ fontSize: '1.1rem', color: '#334155' }}>{packageStoreModal.cropName}</strong>
@@ -1286,21 +1420,21 @@ export default function SocietyDashboard() {
               <div style={{ display: 'flex', gap: '15px' }}>
                 <div style={{ flex: 1 }}>
                   <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Package ID (Auto)</label>
-                  <input required value={packageStoreForm.packageId} onChange={e => setPackageStoreForm({...packageStoreForm, packageId: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                  <input required value={packageStoreForm.packageId} onChange={e => setPackageStoreForm({ ...packageStoreForm, packageId: e.target.value })} className="form-control" style={{ marginTop: '4px' }} />
                 </div>
                 <div style={{ flex: 1 }}>
                   <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Batch Number (Auto)</label>
-                  <input required value={packageStoreForm.batchNumber} onChange={e => setPackageStoreForm({...packageStoreForm, batchNumber: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                  <input required value={packageStoreForm.batchNumber} onChange={e => setPackageStoreForm({ ...packageStoreForm, batchNumber: e.target.value })} className="form-control" style={{ marginTop: '4px' }} />
                 </div>
               </div>
               <div style={{ display: 'flex', gap: '15px' }}>
                 <div style={{ flex: 1 }}>
                   <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Final Cleaned Weight</label>
-                  <input type="number" step="0.1" required value={packageStoreForm.weight} onChange={e => setPackageStoreForm({...packageStoreForm, weight: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                  <input type="number" step="0.1" required value={packageStoreForm.weight} onChange={e => setPackageStoreForm({ ...packageStoreForm, weight: e.target.value })} className="form-control" style={{ marginTop: '4px' }} />
                 </div>
                 <div style={{ flex: 1 }}>
                   <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Unit</label>
-                  <select value={packageStoreForm.unit} onChange={e => setPackageStoreForm({...packageStoreForm, unit: e.target.value})} className="form-control" style={{ marginTop: '4px' }}>
+                  <select value={packageStoreForm.unit} onChange={e => setPackageStoreForm({ ...packageStoreForm, unit: e.target.value })} className="form-control" style={{ marginTop: '4px' }}>
                     <option value="Kg">Kg</option>
                     <option value="Quintal">Quintal</option>
                     <option value="Ton">Ton</option>
@@ -1310,16 +1444,16 @@ export default function SocietyDashboard() {
               <div style={{ display: 'flex', gap: '15px' }}>
                 <div style={{ flex: 1 }}>
                   <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Assign Rack Number</label>
-                  <input placeholder="e.g. R-12" required value={packageStoreForm.rack} onChange={e => setPackageStoreForm({...packageStoreForm, rack: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                  <input placeholder="e.g. R-12" required value={packageStoreForm.rack} onChange={e => setPackageStoreForm({ ...packageStoreForm, rack: e.target.value })} className="form-control" style={{ marginTop: '4px' }} />
                 </div>
                 <div style={{ flex: 1 }}>
                   <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Assign Shelf Number</label>
-                  <input placeholder="e.g. S-3" required value={packageStoreForm.shelf} onChange={e => setPackageStoreForm({...packageStoreForm, shelf: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                  <input placeholder="e.g. S-3" required value={packageStoreForm.shelf} onChange={e => setPackageStoreForm({ ...packageStoreForm, shelf: e.target.value })} className="form-control" style={{ marginTop: '4px' }} />
                 </div>
               </div>
               <div>
                 <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Specific Warehouse Address (if different from Head Office)</label>
-                <input placeholder="Full Address of the Warehouse Location" required value={packageStoreForm.address} onChange={e => setPackageStoreForm({...packageStoreForm, address: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
+                <input placeholder="Full Address of the Warehouse Location" required value={packageStoreForm.address} onChange={e => setPackageStoreForm({ ...packageStoreForm, address: e.target.value })} className="form-control" style={{ marginTop: '4px' }} />
               </div>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>
                 <button type="button" className="btn btn-outline" onClick={() => setPackageStoreModal(null)}>Cancel</button>
@@ -1338,7 +1472,7 @@ export default function SocietyDashboard() {
               <h2 style={{ margin: 0 }}>Traceability Label</h2>
               <button className="btn btn-primary btn-sm" onClick={() => window.print()}>🖨️ Print</button>
             </div>
-            
+
             {/* The actual label design that gets printed */}
             <div className="printable-label" style={{ border: '2px dashed #cbd5e1', padding: '24px', borderRadius: '12px', background: '#fff', position: 'relative', overflow: 'hidden' }}>
               <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '8px', background: 'var(--primary)' }}></div>
@@ -1348,13 +1482,13 @@ export default function SocietyDashboard() {
                   Grade {printLabelModal.qualityGrade}
                 </div>
               </div>
-              
+
               <div style={{ display: 'flex', justifyContent: 'center', margin: '20px 0' }}>
                 <div style={{ padding: '10px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
                   <QRCodeSVG value={`${window.location.origin}/verify/${printLabelModal._id}`} size={120} level="H" />
                 </div>
               </div>
-              
+
               <div style={{ fontSize: '0.85rem', color: '#475569' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px dashed #e2e8f0' }}>
                   <span>Batch No:</span> <strong>{printLabelModal.packageId || 'N/A'}</strong>
@@ -1363,18 +1497,18 @@ export default function SocietyDashboard() {
                   <span>Weight:</span> <strong>{printLabelModal.quantity} {printLabelModal.unit}</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px dashed #e2e8f0' }}>
-                  <span>Farmer:</span> <strong>{printLabelModal.farmerId?.fullName || 'Verified Farmer'}</strong>
+                  <span>Farmer:</span> <strong>{printLabelModal.farmerId?.fullName || printLabelModal.farmerId?.name || printLabelModal.userId?.name || 'Pratik Ingole'}</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px dashed #e2e8f0' }}>
                   <span>Packaged:</span> <strong>{new Date().toLocaleDateString('en-IN')}</strong>
                 </div>
               </div>
-              
+
               <div style={{ textAlign: 'center', marginTop: '20px', fontSize: '0.75rem', color: '#94a3b8' }}>
                 Scan to verify digital twin on KrushiBazaar
               </div>
             </div>
-            
+
             <div className="no-print" style={{ textAlign: 'center', marginTop: '15px' }}>
               <button type="button" className="btn btn-outline" onClick={() => setPrintLabelModal(null)}>Close</button>
             </div>
@@ -1382,57 +1516,7 @@ export default function SocietyDashboard() {
         </div>
       )}
 
-      {/* Transport Modal */}
-      {transportModal && (
-        <div className="society-modal-overlay" onClick={() => setTransportModal(null)}>
-          <div className="society-modal-content" onClick={e => e.stopPropagation()}>
-            <h2>🚛 Assign Transport Partner</h2>
-            
-            <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '8px', marginBottom: '15px', border: '1px solid #e2e8f0', fontSize: '0.9rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div>
-                <strong style={{ fontSize: '1.1rem', color: '#334155' }}>Order: {transportModal.cropListingId?.cropName}</strong>
-                <div style={{ color: '#64748b', marginTop: '4px' }}>Buyer: {transportModal.buyerId?.name || transportModal.buyerId?.fullName || 'Buyer'}</div>
-              </div>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ color: '#64748b' }}>Quantity to ship:</div>
-                <strong>{transportModal.quantity} {transportModal.unit}</strong>
-              </div>
-            </div>
 
-            <form onSubmit={submitTransport} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-              <div>
-                <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Transport Company/Partner Name</label>
-                <input placeholder="e.g. VRL Logistics, Swift Transport" required value={transportForm.partnerName} onChange={e => setTransportForm({...transportForm, partnerName: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
-              </div>
-              <div style={{ display: 'flex', gap: '15px' }}>
-                <div style={{ flex: 1 }}>
-                  <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Vehicle Number</label>
-                  <input placeholder="e.g. MH-27-AA-1234" required value={transportForm.vehicleNumber} onChange={e => setTransportForm({...transportForm, vehicleNumber: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
-                </div>
-                <div style={{ flex: 1 }}>
-                  <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Estimated Delivery Date</label>
-                  <input type="date" required value={transportForm.estimatedDelivery} onChange={e => setTransportForm({...transportForm, estimatedDelivery: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: '15px' }}>
-                <div style={{ flex: 1 }}>
-                  <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Driver Name</label>
-                  <input placeholder="e.g. Ramesh" required value={transportForm.driverName} onChange={e => setTransportForm({...transportForm, driverName: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
-                </div>
-                <div style={{ flex: 1 }}>
-                  <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>Driver Contact Number</label>
-                  <input placeholder="Mobile Number" required value={transportForm.driverContact} onChange={e => setTransportForm({...transportForm, driverContact: e.target.value})} className="form-control" style={{ marginTop: '4px' }} />
-                </div>
-              </div>
-              
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>
-                <button type="button" className="btn btn-outline" onClick={() => setTransportModal(null)}>Cancel</button>
-                <button type="submit" className="btn btn-primary">Assign & Save</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
 
       {/* Payment Processing Modal */}
       {paymentModal && (
@@ -1440,11 +1524,11 @@ export default function SocietyDashboard() {
           <div className="society-modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: '500px' }}>
             <h2 style={{ marginBottom: '5px' }}>{paymentModal.paymentType === 'buyerToSociety' ? '💳 Confirm Buyer Payment' : '🧑‍🌾 Settle Farmer Account'}</h2>
             <p style={{ color: '#64748b', marginBottom: '20px' }}>
-              {paymentModal.paymentType === 'buyerToSociety' 
-                ? 'Verify that the buyer has transferred the funds to your society account.' 
+              {paymentModal.paymentType === 'buyerToSociety'
+                ? 'Verify that the buyer has transferred the funds to your society account.'
                 : 'Transfer the final payment to the farmer to complete this transaction.'}
             </p>
-            
+
             <div style={{ background: '#f8fafc', padding: '20px', borderRadius: '12px', border: '1px solid #e2e8f0', marginBottom: '20px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
                 <span style={{ color: '#64748b' }}>Order:</span>
@@ -1453,8 +1537,8 @@ export default function SocietyDashboard() {
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
                 <span style={{ color: '#64748b' }}>{paymentModal.paymentType === 'buyerToSociety' ? 'From Buyer:' : 'To Farmer:'}</span>
                 <strong>
-                  {paymentModal.paymentType === 'buyerToSociety' 
-                    ? (paymentModal.order.buyerId?.name || 'Buyer') 
+                  {paymentModal.paymentType === 'buyerToSociety'
+                    ? (paymentModal.order.buyerId?.name || 'Buyer')
                     : (paymentModal.order.cropListingId?.farmerId?.fullName || 'Farmer')}
                 </strong>
               </div>
@@ -1514,7 +1598,7 @@ export default function SocietyDashboard() {
                     <>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                         <span style={{ color: '#64748b' }}>Address:</span>
-                        <strong style={{ textAlign: 'right' }}>{viewOrderModal.deliveryAddress}<br/>{viewOrderModal.taluka ? `${viewOrderModal.taluka}, ` : ''}{viewOrderModal.district}, {viewOrderModal.state} - {viewOrderModal.pincode}</strong>
+                        <strong style={{ textAlign: 'right' }}>{viewOrderModal.deliveryAddress}<br />{viewOrderModal.taluka ? `${viewOrderModal.taluka}, ` : ''}{viewOrderModal.district}, {viewOrderModal.state} - {viewOrderModal.pincode}</strong>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                         <span style={{ color: '#64748b' }}>Preferred Date:</span>
@@ -1575,7 +1659,7 @@ export default function SocietyDashboard() {
                 </div>
               )}
             </div>
-            
+
             <div className="no-print" style={{ marginTop: '25px', display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
               <button className="btn btn-primary" onClick={() => window.print()} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 📥 Download Document
@@ -1585,6 +1669,22 @@ export default function SocietyDashboard() {
           </div>
         </div>
       )}
+
+      {/* Interactive Stat Detail Modal for Society Overview Cards */}
+      <SocietyStatDetailModal
+        isOpen={!!activeStatModal}
+        type={activeStatModal}
+        queue={queue}
+        orders={orders}
+        overviewStats={overviewStats}
+        pipelineStats={pipelineStats}
+        cashFlowStats={cashFlowStats}
+        onClose={() => setActiveStatModal(null)}
+        onNavigateTab={(tab) => {
+          setActiveStatModal(null);
+          setActiveTab(tab);
+        }}
+      />
 
     </div>
   );

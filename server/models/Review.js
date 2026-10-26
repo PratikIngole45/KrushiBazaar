@@ -27,7 +27,7 @@ const ReviewSchema = new mongoose.Schema({
   },
   reviewerRole: {
     type: String,
-    enum: ['farmer', 'buyer'],
+    enum: ['farmer', 'buyer', 'society'],
     required: true
   }
 }, { timestamps: true });

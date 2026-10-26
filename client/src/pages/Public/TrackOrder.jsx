@@ -48,7 +48,7 @@ export default function TrackOrder() {
 
   // Some statuses are logically equivalent for tracking (e.g. buyer_paid_society or completed means delivered)
   let currentStatusIndex = statusSteps.findIndex(s => s.key === order.status);
-  
+
   // Handle statuses past 'delivered'
   if (['buyer_paid_society', 'completed'].includes(order.status)) {
     currentStatusIndex = 4;
@@ -76,7 +76,7 @@ export default function TrackOrder() {
               <h3 style={{ margin: 0, color: '#0f172a' }}>{order.cropListing?.cropName} {order.cropListing?.qualityGrade ? `(Grade ${order.cropListing.qualityGrade})` : ''}</h3>
               <p style={{ margin: '4px 0 0 0', color: '#475569', fontWeight: 'bold' }}>{order.quantity} {order.unit}</p>
             </div>
-            
+
             <div style={{ textAlign: 'right' }}>
               <p style={{ margin: '0 0 5px 0', color: '#64748b', fontSize: '0.9rem', fontWeight: 'bold', textTransform: 'uppercase' }}>Shipping Destination</p>
               <h4 style={{ margin: 0, color: '#0f172a' }}>{order.district}, {order.state}</h4>
@@ -93,15 +93,15 @@ export default function TrackOrder() {
             <div className="tracking-timeline" style={{ position: 'relative', margin: '40px 0 20px 0', display: 'flex', justifyContent: 'space-between' }}>
               {/* Progress Line Background */}
               <div style={{ position: 'absolute', top: '24px', left: '10%', right: '10%', height: '4px', background: '#e2e8f0', zIndex: 1 }}></div>
-              
+
               {/* Progress Line Active */}
-              <div style={{ 
-                position: 'absolute', 
-                top: '24px', 
-                left: '10%', 
-                width: `${(currentStatusIndex / 4) * 80}%`, 
-                height: '4px', 
-                background: '#3b82f6', 
+              <div style={{
+                position: 'absolute',
+                top: '24px',
+                left: '10%',
+                width: `${(currentStatusIndex / 4) * 80}%`,
+                height: '4px',
+                background: '#3b82f6',
                 zIndex: 2,
                 transition: 'width 1s ease-in-out'
               }}></div>
@@ -109,13 +109,13 @@ export default function TrackOrder() {
               {statusSteps.map((step, index) => {
                 const isActive = index <= currentStatusIndex;
                 const isCurrent = index === currentStatusIndex;
-                
+
                 return (
                   <div key={step.key} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', position: 'relative', zIndex: 3, width: '20%' }}>
-                    <div style={{ 
-                      width: '52px', 
-                      height: '52px', 
-                      borderRadius: '50%', 
+                    <div style={{
+                      width: '52px',
+                      height: '52px',
+                      borderRadius: '50%',
                       background: isActive ? '#3b82f6' : '#fff',
                       border: `4px solid ${isActive ? '#3b82f6' : '#cbd5e1'}`,
                       display: 'flex',
@@ -127,9 +127,9 @@ export default function TrackOrder() {
                     }}>
                       {step.icon}
                     </div>
-                    <div style={{ 
-                      marginTop: '12px', 
-                      fontSize: '0.85rem', 
+                    <div style={{
+                      marginTop: '12px',
+                      fontSize: '0.85rem',
                       fontWeight: isActive ? 'bold' : 'normal',
                       color: isActive ? '#0f172a' : '#94a3b8',
                       textAlign: 'center',

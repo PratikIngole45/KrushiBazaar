@@ -153,13 +153,28 @@ const registerUser = asyncHandler(async (req, res) => {
 const loginUser = asyncHandler(async (req, res) => {
   const { loginId, password } = req.body;
 
+  if (!loginId || !password || typeof loginId !== 'string' || typeof password !== 'string') {
+    res.status(400);
+    throw new Error('Please provide valid email/mobile and password');
+  }
+
+  const trimmedLoginId = loginId.trim();
+  const lowerLoginId = trimmedLoginId.toLowerCase();
+  const searchCriteria = [
+    { email: lowerLoginId },
+    { email: trimmedLoginId },
+    { mobileNumber: trimmedLoginId }
+  ];
+
+  // Handle common typo like gmaol.com -> gmail.com
+  if (lowerLoginId.includes('@gmaol.com')) {
+    searchCriteria.push({ email: lowerLoginId.replace('@gmaol.com', '@gmail.com') });
+  } else if (lowerLoginId.includes('@gmail.com')) {
+    searchCriteria.push({ email: lowerLoginId.replace('@gmail.com', '@gmaol.com') });
+  }
+
   // Find ALL users by either email or mobileNumber (since mobileNumber is not unique)
-  const users = await User.find({
-    $or: [
-      { email: loginId },
-      { mobileNumber: loginId }
-    ]
-  }).select('+password');
+  const users = await User.find({ $or: searchCriteria }).select('+password');
 
   let validUser = null;
 

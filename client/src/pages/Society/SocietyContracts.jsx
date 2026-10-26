@@ -5,7 +5,7 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 export default function SocietyContracts() {
   const [contracts, setContracts] = useState([
     { id: 'CTR-092', industry: 'ITC Limited', crop: 'Wheat', fulfilled: 45, total: 100, unit: 'Tons', deadline: '2023-11-30', price: '2,850', status: 'active' },
-    { id: 'CTR-095', industry: 'Adani Wilmar', crop: 'Soybean', fulfilled: 120, total: 250, unit: 'Tons', deadline: '2023-10-15', price: '5,100', status: 'delayed' },
+    { id: 'CTR-095', industry: 'Adani Wilmar', crop: 'Soyabean', fulfilled: 120, total: 250, unit: 'Tons', deadline: '2023-10-15', price: '5,100', status: 'delayed' },
     { id: 'CTR-102', industry: 'Patanjali', crop: 'Turmeric', fulfilled: 10, total: 20, unit: 'Tons', deadline: '2023-12-01', price: '11,200', status: 'active' },
   ]);
 

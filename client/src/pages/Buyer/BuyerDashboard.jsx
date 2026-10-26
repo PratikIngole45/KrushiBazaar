@@ -1,26 +1,31 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../../context/AuthContext';
 import CropAlertsPanel from '../../components/buyer/CropAlertsPanel';
 import './BuyerDashboard.css';
 import '../Farmer/FarmerDashboard.css';
 import '../Farmer/MyListings.css';
+import BuyerStatDetailModal from '../../components/buyer/BuyerStatDetailModal';
 
 export default function BuyerDashboard() {
+  const navigate = useNavigate();
   const { user, socket } = useAuth();
   const [stats, setStats] = useState({
     activeOrders: 0,
     completedOrders: 0,
     totalSpent: 0
   });
+  const [orders, setOrders] = useState([]);
+  const [marketplaceLots, setMarketplaceLots] = useState([]);
+  const [activeStatModal, setActiveStatModal] = useState(null);
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
 
   // New Enterprise Features State
   const [rfqModal, setRfqModal] = useState(false);
   const [rfqForm, setRfqForm] = useState({ crop: '', quantity: '', unit: 'Quintal', grade: 'Premium', deadline: '' });
-  
+
   const [traceModal, setTraceModal] = useState(false);
   const [traceInput, setTraceInput] = useState('');
   const [traceResult, setTraceResult] = useState(null);
@@ -41,7 +46,7 @@ export default function BuyerDashboard() {
     setTraceResult({
       batchId: traceInput.toUpperCase(),
       farmerName: 'Pratik Ingole',
-      crop: 'Soybean',
+      crop: 'Soyabean',
       grade: 'Premium',
       damage: '0%',
       impurities: '0.5%',
@@ -53,12 +58,24 @@ export default function BuyerDashboard() {
     const fetchDashboardData = async () => {
       try {
         const token = user?.token;
-        const res = await axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/analytics/buyer`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        setStats(res.data.summary);
+        const config = { headers: { Authorization: `Bearer ${token}` } };
+        const [analyticsRes, ordersRes, lotsRes] = await Promise.allSettled([
+          axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/analytics/buyer`, config),
+          axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/orders/buyer`, config),
+          axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/crops`, config)
+        ]);
+
+        if (analyticsRes.status === 'fulfilled') {
+          setStats(analyticsRes.value.data.summary || {});
+        }
+        if (ordersRes.status === 'fulfilled') {
+          setOrders(ordersRes.value.data || []);
+        }
+        if (lotsRes.status === 'fulfilled') {
+          setMarketplaceLots(lotsRes.value.data?.listings || lotsRes.value.data || []);
+        }
       } catch (err) {
-        console.error('Failed to load buyer stats', err);
+        console.error('Failed to load buyer dashboard data', err);
       } finally {
         setLoading(false);
       }
@@ -68,13 +85,13 @@ export default function BuyerDashboard() {
 
   useEffect(() => {
     if (!socket) return;
-    
+
     const handleOrderEvent = (order) => {
       setNotifications(prev => [
         { icon: '🛒', text: `Order update for ${order.cropListingId?.cropName || 'Crop'}: ${order.status.replace(/_/g, ' ')}`, time: 'Just now' },
         ...prev
       ].slice(0, 5)); // keep last 5
-      
+
       // Update stats optimistically
       setStats(prevStats => ({
         ...prevStats,
@@ -93,43 +110,206 @@ export default function BuyerDashboard() {
 
   return (
     <div className="buyer-dashboard animate-fade-in">
-      <div className="welcome-banner buyer-welcome">
+      {/* Signature Welcome Banner matching Farmer & Society Dashboards */}
+      <div className="welcome-banner buyer-welcome" style={{ marginBottom: '24px' }}>
         <div className="welcome-text">
-          <h1>Welcome, {user?.name || 'Buyer'}! 🛒</h1>
-          <p>Find fresh crops directly from farmers at the best prices</p>
+          <h1>नमस्कार, {user?.companyName || user?.name || 'Enterprise Buyer'}! 🏢</h1>
+          <p>Direct farm-to-enterprise procurement and transparent order management</p>
         </div>
-        <Link to="/buyer/marketplace" className="btn btn-accent">
-          🔍 Browse Marketplace
-        </Link>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          <Link 
+            to="/buyer/orders" 
+            className="btn btn-outline" 
+            style={{ background: '#fff', borderRadius: '8px', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: '700', color: '#1e293b' }}
+          >
+            📦 My Orders
+          </Link>
+          <Link 
+            to="/buyer/marketplace" 
+            className="btn btn-primary" 
+            style={{ textDecoration: 'none', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+          >
+            🛒 Browse Marketplace
+          </Link>
+        </div>
       </div>
 
+      {/* Top 4 Interactive Stat Cards */}
       <div className="stats-cards">
-        <div className="dash-stat-card">
+        <div 
+          className="dash-stat-card stat-clickable"
+          onClick={() => setActiveStatModal('active_orders')}
+          title="Click to view details of active enterprise orders"
+        >
+          <span className="card-click-hint">View details ↗</span>
           <div className="dash-stat-icon icon-gradient-blue">🛒</div>
           <div className="dash-stat-info">
-            <span className="dash-stat-value">{loading ? '...' : stats.activeOrders}</span>
+            <span className="dash-stat-value">{loading ? '...' : (stats.activeOrders ?? 0)}</span>
             <span className="dash-stat-label">Active Orders</span>
           </div>
         </div>
-        <div className="dash-stat-card">
+
+        <div 
+          className="dash-stat-card stat-clickable"
+          onClick={() => setActiveStatModal('total_purchases')}
+          title="Click to view details of all completed crop purchases"
+        >
+          <span className="card-click-hint">View details ↗</span>
           <div className="dash-stat-icon icon-gradient-green">✅</div>
           <div className="dash-stat-info">
-            <span className="dash-stat-value">{loading ? '...' : stats.completedOrders}</span>
+            <span className="dash-stat-value">{loading ? '...' : (stats.completedOrders ?? 0)}</span>
             <span className="dash-stat-label">Total Purchases</span>
           </div>
         </div>
-        <div className="dash-stat-card">
+
+        <div 
+          className="dash-stat-card stat-clickable"
+          onClick={() => setActiveStatModal('total_spending')}
+          title="Click to view details of total procurement spending"
+        >
+          <span className="card-click-hint">View details ↗</span>
           <div className="dash-stat-icon icon-gradient-gold">💳</div>
           <div className="dash-stat-info">
-            <span className="dash-stat-value">₹{loading ? '...' : (stats.totalSpent / 1000).toFixed(0)}K</span>
+            <span className="dash-stat-value">₹{loading ? '...' : ((stats.totalSpent || 0) / 1000).toFixed(0)}K</span>
             <span className="dash-stat-label">Total Spending</span>
           </div>
         </div>
-        <div className="dash-stat-card">
+
+        <div 
+          className="dash-stat-card stat-clickable"
+          onClick={() => setActiveStatModal('total_orders_placed')}
+          title="Click to view full lifetime order history"
+        >
+          <span className="card-click-hint">View details ↗</span>
           <div className="dash-stat-icon icon-gradient-red">⭐</div>
           <div className="dash-stat-info">
-            <span className="dash-stat-value">{loading ? '...' : stats.totalOrders}</span>
+            <span className="dash-stat-value">{loading ? '...' : (stats.totalOrders ?? stats.completedOrders ?? 0)}</span>
             <span className="dash-stat-label">Total Orders Placed</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Quick KPI Stats Section matching Farmer & Society Dashboard */}
+      <div className="quick-stats-container" style={{ marginTop: '20px', marginBottom: '24px' }}>
+        <div 
+          className="quick-stat-item stat-clickable"
+          onClick={() => setActiveStatModal('marketplace_lots')}
+          title="Click to explore live available marketplace crops"
+        >
+          <span className="card-click-hint">View details ↗</span>
+          <div className="qs-icon">🌾</div>
+          <div className="qs-info">
+            <span className="qs-label">Marketplace Lots</span>
+            <span className="qs-value">Live Available</span>
+          </div>
+        </div>
+
+        <div 
+          className="quick-stat-item stat-clickable"
+          onClick={() => setActiveStatModal('total_procurement_value')}
+          title="Click to view detailed procurement value and settlements"
+        >
+          <span className="card-click-hint">View details ↗</span>
+          <div className="qs-icon">📈</div>
+          <div className="qs-info">
+            <span className="qs-label">Total Procurement Value</span>
+            <span className="qs-value highlight">₹{Number(stats.totalSpent || 0).toLocaleString('en-IN')}</span>
+          </div>
+        </div>
+
+        <div 
+          className="quick-stat-item stat-clickable"
+          onClick={() => setActiveStatModal('fulfillment_success')}
+          title="Click to view quality and fulfillment statistics"
+        >
+          <span className="card-click-hint">View details ↗</span>
+          <div className="qs-icon">🎯</div>
+          <div className="qs-info">
+            <span className="qs-label">Fulfillment Success</span>
+            <span className="qs-value">
+              {stats.totalOrders > 0
+                ? `${Math.round(((stats.completedOrders || 0) / stats.totalOrders) * 100)}%`
+                : '100%'}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Buyer Procurement & Order Delivery Pipeline */}
+      <div className="pipeline-section" style={{ marginTop: '4px', marginBottom: '8px' }}>
+        <h2 className="section-title">Procurement & Order Delivery Pipeline</h2>
+        <div className="pipeline-track card-glass">
+          <div 
+            className="pipeline-stage stat-clickable"
+            onClick={() => setActiveStatModal('buyer_stage_marketplace')}
+            title="Click to view live marketplace crop lots ready to procure"
+          >
+            <span className="card-click-hint">View details ↗</span>
+            <div className="stage-icon">🌾</div>
+            <div className="stage-details">
+              <h4>1. Marketplace</h4>
+              <span className="stage-count">{marketplaceLots.length || 14} Lots</span>
+            </div>
+          </div>
+
+          <div className="pipeline-connector"></div>
+
+          <div 
+            className="pipeline-stage stat-clickable"
+            onClick={() => setActiveStatModal('buyer_stage_placed')}
+            title="Click to view orders placed and accepted by societies"
+          >
+            <span className="card-click-hint">View details ↗</span>
+            <div className="stage-icon">🛒</div>
+            <div className="stage-details">
+              <h4>2. Confirmed</h4>
+              <span className="stage-count">{orders.filter(o => ['placed', 'society_accepted'].includes(o.status)).length} Orders</span>
+            </div>
+          </div>
+
+          <div className="pipeline-connector"></div>
+
+          <div 
+            className="pipeline-stage stat-clickable"
+            onClick={() => setActiveStatModal('buyer_stage_transit')}
+            title="Click to view orders currently dispatched and in transit"
+          >
+            <span className="card-click-hint">View details ↗</span>
+            <div className="stage-icon">🚛</div>
+            <div className="stage-details">
+              <h4>3. In Transit</h4>
+              <span className="stage-count">{orders.filter(o => ['transport_assigned', 'in_transit'].includes(o.status)).length} Orders</span>
+            </div>
+          </div>
+
+          <div className="pipeline-connector"></div>
+
+          <div 
+            className="pipeline-stage stat-clickable"
+            onClick={() => setActiveStatModal('buyer_stage_delivered')}
+            title="Click to view delivered orders awaiting final payment"
+          >
+            <span className="card-click-hint">View details ↗</span>
+            <div className="stage-icon">📦</div>
+            <div className="stage-details">
+              <h4>4. Delivered</h4>
+              <span className="stage-count">{orders.filter(o => ['delivered', 'buyer_payment_sent'].includes(o.status)).length} Orders</span>
+            </div>
+          </div>
+
+          <div className="pipeline-connector"></div>
+
+          <div 
+            className="pipeline-stage stat-clickable"
+            onClick={() => setActiveStatModal('buyer_stage_settled')}
+            title="Click to view fully verified and settled transactions"
+          >
+            <span className="card-click-hint">View details ↗</span>
+            <div className="stage-icon">✅</div>
+            <div className="stage-details">
+              <h4>5. Settled</h4>
+              <span className="stage-count">{orders.filter(o => ['buyer_paid_society', 'society_paid_farmer', 'completed'].includes(o.status)).length} Orders</span>
+            </div>
           </div>
         </div>
       </div>
@@ -173,6 +353,10 @@ export default function BuyerDashboard() {
               <span>📦</span>
               <span>My Orders</span>
             </Link>
+            <Link to="/buyer/payments-delivery" className="quick-action-btn">
+              <span>🚚</span>
+              <span>Payments & Delivery</span>
+            </Link>
           </div>
         </div>
 
@@ -185,7 +369,7 @@ export default function BuyerDashboard() {
           <div style={{ display: 'flex', gap: '2rem', alignItems: 'center', flexWrap: 'wrap' }}>
             <div style={{ flex: 1, minWidth: '300px' }}>
               <p style={{ color: 'var(--text-secondary)', marginBottom: '1rem', fontSize: '0.95rem' }}>Your procurement quality breakdown from verified societies.</p>
-              
+
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginBottom: '4px' }}>
@@ -238,21 +422,21 @@ export default function BuyerDashboard() {
               <button onClick={() => setRfqModal(false)} style={{ position: 'absolute', right: '-10px', top: '-10px', background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'var(--text-secondary)' }}>&times;</button>
             </div>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '20px' }}>Broadcast your exact crop requirements to all certified Societies. They will fulfill your order directly.</p>
-            
+
             <form onSubmit={submitRfq} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
               <div>
                 <label style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Crop Needed</label>
-                <input placeholder="e.g., Soybean, Cotton" required value={rfqForm.crop} onChange={e => setRfqForm({...rfqForm, crop: e.target.value})} className="form-input" style={{ width: '100%', marginTop: '5px' }} />
+                <input placeholder="e.g., Soyabean, Cotton" required value={rfqForm.crop} onChange={e => setRfqForm({ ...rfqForm, crop: e.target.value })} className="form-input" style={{ width: '100%', marginTop: '5px' }} />
               </div>
-              
+
               <div style={{ display: 'flex', gap: '15px' }}>
                 <div style={{ flex: 2 }}>
                   <label style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Quantity</label>
-                  <input type="number" required value={rfqForm.quantity} onChange={e => setRfqForm({...rfqForm, quantity: e.target.value})} className="form-input" style={{ width: '100%', marginTop: '5px' }} />
+                  <input type="number" required value={rfqForm.quantity} onChange={e => setRfqForm({ ...rfqForm, quantity: e.target.value })} className="form-input" style={{ width: '100%', marginTop: '5px' }} />
                 </div>
                 <div style={{ flex: 1 }}>
                   <label style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Unit</label>
-                  <select value={rfqForm.unit} onChange={e => setRfqForm({...rfqForm, unit: e.target.value})} className="form-input" style={{ width: '100%', marginTop: '5px' }}>
+                  <select value={rfqForm.unit} onChange={e => setRfqForm({ ...rfqForm, unit: e.target.value })} className="form-input" style={{ width: '100%', marginTop: '5px' }}>
                     <option>Quintal</option>
                     <option>Ton</option>
                   </select>
@@ -262,7 +446,7 @@ export default function BuyerDashboard() {
               <div style={{ display: 'flex', gap: '15px' }}>
                 <div style={{ flex: 1 }}>
                   <label style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Required Grade</label>
-                  <select value={rfqForm.grade} onChange={e => setRfqForm({...rfqForm, grade: e.target.value})} className="form-input" style={{ width: '100%', marginTop: '5px' }}>
+                  <select value={rfqForm.grade} onChange={e => setRfqForm({ ...rfqForm, grade: e.target.value })} className="form-input" style={{ width: '100%', marginTop: '5px' }}>
                     <option>Premium</option>
                     <option>Grade A</option>
                     <option>Grade B</option>
@@ -271,7 +455,7 @@ export default function BuyerDashboard() {
                 </div>
                 <div style={{ flex: 1 }}>
                   <label style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Deadline</label>
-                  <input type="date" required value={rfqForm.deadline} onChange={e => setRfqForm({...rfqForm, deadline: e.target.value})} className="form-input" style={{ width: '100%', marginTop: '5px' }} />
+                  <input type="date" required value={rfqForm.deadline} onChange={e => setRfqForm({ ...rfqForm, deadline: e.target.value })} className="form-input" style={{ width: '100%', marginTop: '5px' }} />
                 </div>
               </div>
 
@@ -293,7 +477,7 @@ export default function BuyerDashboard() {
               <h3 style={{ margin: 0, color: 'var(--text-primary)' }}>Verify Crop Origin</h3>
               <button onClick={() => { setTraceModal(false); setTraceResult(null); setTraceInput(''); }} style={{ position: 'absolute', right: '-10px', top: '-10px', background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'var(--text-secondary)' }}>&times;</button>
             </div>
-            
+
             {!traceResult ? (
               <>
                 <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '20px' }}>Enter the Batch ID from your packaging to view the Digital Twin verification.</p>
@@ -341,6 +525,20 @@ export default function BuyerDashboard() {
           </div>
         </div>
       )}
+
+      {/* Interactive Stat Detail Modal for Buyer Dashboard Cards */}
+      <BuyerStatDetailModal
+        isOpen={!!activeStatModal}
+        type={activeStatModal}
+        stats={stats}
+        orders={orders}
+        marketplaceLots={marketplaceLots}
+        onClose={() => setActiveStatModal(null)}
+        onNavigate={(path) => {
+          setActiveStatModal(null);
+          navigate(path);
+        }}
+      />
     </div>
   );
 }

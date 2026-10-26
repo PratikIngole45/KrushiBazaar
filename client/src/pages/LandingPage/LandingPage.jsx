@@ -131,7 +131,7 @@ export default function LandingPage() {
                 <>
                   <div className="hero-price-card card-dark-glass">
                     <div className="hpc-header">
-                      <span className="hpc-crop">🌻 Soybean</span>
+                      <span className="hpc-crop">🌻 Soyabean</span>
                       <span className="badge badge-green">📈 +2.3%</span>
                     </div>
                     <div className="hpc-price">₹5,350<span>/Quintal</span></div>

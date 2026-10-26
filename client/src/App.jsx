@@ -50,6 +50,16 @@ const AdminSupport = React.lazy(() => import('./pages/Admin/AdminSupport'));
 const UserProfile = React.lazy(() => import('./pages/Shared/UserProfile'));
 const UserSettings = React.lazy(() => import('./pages/Shared/UserSettings'));
 const HelpSupport = React.lazy(() => import('./pages/Shared/HelpSupport'));
+const PaymentsAndDelivery = React.lazy(() => import('./pages/Shared/PaymentsAndDelivery'));
+
+// Helper to determine payments-delivery redirect
+function PaymentsDeliveryRedirect() {
+  const { user } = useAuth();
+  if (user?.role === 'farmer') return <Navigate to="/farmer/transactions" replace />;
+  if (user?.role === 'society') return <Navigate to="/society/payments-delivery" replace />;
+  if (user?.role === 'buyer' || user?.role === 'industry') return <Navigate to="/buyer/payments-delivery" replace />;
+  return <Navigate to="/login" replace />;
+}
 
 // Helper to determine home path based on role
 const getHomePath = (role) => {
@@ -103,8 +113,10 @@ function AppRoutes() {
           <Route path="market-prices" element={<MarketPrices />} />
           <Route path="create-listing" element={<CreateListing />} />
           <Route path="my-listings" element={<MyListings />} />
+          <Route path="listings" element={<Navigate to="my-listings" replace />} />
           <Route path="offers" element={<Offers />} />
           <Route path="messages" element={<ChatPage />} />
+          <Route path="payments-delivery" element={<Navigate to="../transactions" replace />} />
           <Route path="transactions" element={<Transactions />} />
           <Route path="schemes" element={<GovernmentSchemes />} />
           <Route path="analytics" element={<FarmerAnalytics />} />
@@ -122,11 +134,13 @@ function AppRoutes() {
         }>
           <Route path="dashboard" element={<BuyerDashboard />} />
           <Route path="marketplace" element={<Marketplace />} />
+          <Route path="marketplace/:id" element={<CropDetail />} />
           <Route path="crop/:id" element={<CropDetail />} />
           <Route path="orders" element={<MyOrders />} />
           <Route path="my-offers" element={<Navigate to="../orders" replace />} />
           <Route path="saved" element={<SavedListings />} />
           <Route path="messages" element={<ChatPage />} />
+          <Route path="payments-delivery" element={<PaymentsAndDelivery />} />
           <Route path="transactions" element={<Transactions />} />
           <Route path="analytics" element={<BuyerAnalytics />} />
           <Route path="profile" element={<UserProfile />} />
@@ -164,6 +178,7 @@ function AppRoutes() {
           <Route path="dashboard" element={<Navigate to="/society/dashboard/overview" replace />} />
           <Route path="dashboard/:stage" element={<SocietyDashboard />} />
           <Route path="crop/:id" element={<SocietyCropDetail />} />
+          <Route path="payments-delivery" element={<PaymentsAndDelivery />} />
           <Route path="messages" element={<ChatPage />} />
           <Route path="profile" element={<UserProfile />} />
           <Route path="settings" element={<UserSettings />} />
@@ -171,6 +186,13 @@ function AppRoutes() {
           <Route index element={<Navigate to="dashboard" replace />} />
         </Route>
 
+
+        {/* Shared Payments & Delivery Redirect */}
+        <Route path="/payments-delivery" element={
+          <ProtectedRoute>
+            <PaymentsDeliveryRedirect />
+          </ProtectedRoute>
+        } />
 
         {/* 404 */}
         <Route path="*" element={

@@ -8,7 +8,7 @@ export default function SocietyQCLab() {
       grade: 'A', moisture: 10, impurity: 1, grainSize: 95, certGenerated: true 
     },
     { 
-      id: 'QC-885', batchId: 'BCH-7801', crop: 'Soybean', date: '2023-09-14', 
+      id: 'QC-885', batchId: 'BCH-7801', crop: 'Soyabean', date: '2023-09-14', 
       grade: 'B', moisture: 14, impurity: 3, grainSize: 85, certGenerated: false 
     },
     { 

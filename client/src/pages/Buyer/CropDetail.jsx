@@ -5,6 +5,7 @@ import { cropCategories } from '../../data/mockData';
 import PlaceOrderModal from '../../components/buyer/PlaceOrderModal';
 import CropDetailMap from '../../components/buyer/CropDetailMap';
 import ReviewList from '../../components/shared/ReviewList';
+import RateFarmerModal from '../../components/shared/RateFarmerModal';
 import './CropDetail.css';
 
 export default function CropDetail() {
@@ -21,6 +22,8 @@ export default function CropDetail() {
   const [showLightbox, setShowLightbox] = useState(false);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [isSaved, setIsSaved] = useState(false);
+  const [showRateModal, setShowRateModal] = useState(false);
+  const [reviewsKey, setReviewsKey] = useState(0);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -126,11 +129,31 @@ export default function CropDetail() {
   const farmerReviews = listing.farmerId?.rating?.count || 0;
   const isVerified = listing.farmerId?.isVerified;
 
-  const societyName = listing.societyId?.name || 'Partner Society';
+  const societyName = listing.societyId?.companyName || listing.societyId?.name || 'Partner Society';
   const societyRegNo = listing.societyId?.registrationDetails?.societyRegNo || 'Pending Verification';
   const societyMobile = listing.societyId?.mobileNumber || 'Not provided';
 
   const coordinates = listing.pickupLocation?.coordinates?.coordinates || [77.7523, 20.9320]; // [lng, lat] - Default to Amravati
+
+  const handleReviewSubmitted = (newReview) => {
+    setReviewsKey(prev => prev + 1);
+    if (listing?.farmerId && typeof listing.farmerId === 'object') {
+      const currentAvg = listing.farmerId.rating?.average || 0;
+      const currentCount = listing.farmerId.rating?.count || 0;
+      const newCount = currentCount + 1;
+      const newAvg = Number(((currentAvg * currentCount + (newReview?.rating || 5)) / newCount).toFixed(1));
+      setListing(prev => ({
+        ...prev,
+        farmerId: {
+          ...prev.farmerId,
+          rating: {
+            average: newAvg,
+            count: newCount
+          }
+        }
+      }));
+    }
+  };
 
   return (
     <div className="crop-detail-page animate-fade-in">
@@ -180,31 +203,58 @@ export default function CropDetail() {
           <div className="farmer-card card" style={{ marginTop: '20px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
               <h3 style={{ margin: 0 }}>👨‍🌾 Farmer Details</h3>
-              <span className="badge badge-gray" style={{ fontSize: '0.75rem' }}>Origin Source</span>
+              <span className="badge badge-gray" style={{ fontSize: '0.75rem' }}>Verified Producer</span>
             </div>
             <div className="farmer-card-info">
               <div className="avatar-placeholder avatar-lg" style={{ background: '#e8f5e9', color: '#2e7d32', fontSize: '1.5rem' }}>
                 {farmerName[0]}
               </div>
-              <div>
-                <div className="farmer-card-name">
-                  {farmerName}
-                  {isVerified && <span className="verified-tick" style={{ marginLeft: '6px' }}>✓</span>}
+              <div style={{ flex: 1 }}>
+                <div className="farmer-card-name" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                  <span>
+                    {farmerName}
+                    <span className="verified-tick" style={{ marginLeft: '6px' }}>✓</span>
+                  </span>
+                  <button 
+                    type="button" 
+                    className="btn btn-outline btn-sm" 
+                    style={{ fontSize: '0.75rem', padding: '3px 10px', borderRadius: '14px', borderColor: '#f59e0b', color: '#b45309', fontWeight: 600 }}
+                    onClick={() => setShowRateModal(true)}
+                  >
+                    ⭐ Rate Farmer
+                  </button>
                 </div>
-                <div className="farmer-card-rating">
+                <div className="farmer-card-rating" style={{ marginTop: '4px' }}>
                   {farmerReviews > 0 ? (
-                    <>⭐ {farmerRating} ({farmerReviews} reviews)</>
+                    <span style={{ color: '#b45309', fontWeight: 600 }}>⭐ {farmerRating} ({farmerReviews} {farmerReviews === 1 ? 'review' : 'reviews'})</span>
                   ) : (
-                    <span style={{ color: '#666', fontSize: '0.9rem' }}>No ratings yet</span>
+                    <span style={{ color: '#666', fontSize: '0.85rem' }}>No reviews yet • <a href="#rate" onClick={(e) => { e.preventDefault(); setShowRateModal(true); }} style={{ color: 'var(--primary)', fontWeight: 600 }}>Be the first to rate!</a></span>
                   )}
+                </div>
+                <div className="farmer-card-location" style={{ fontSize: '0.82rem', color: '#475569', marginTop: '4px' }}>
+                  📍 {listing.pickupLocation?.village || listing.pickupLocation?.taluka || 'Barshitakli'}, {listing.pickupLocation?.district || 'Akola'}, {listing.pickupLocation?.state || 'Maharashtra'}
+                </div>
+
+                <div style={{ marginTop: '10px', background: '#f8fafc', padding: '8px 12px', borderRadius: '8px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.78rem', color: '#475569' }}>
+                  <span>🛡️</span>
+                  <span>Direct farmer contact is protected. Quality inspection, grading, and procurement are fully managed via the assigned cooperative society.</span>
                 </div>
               </div>
             </div>
 
             <div style={{ marginTop: 'var(--space-6)', borderTop: '1px solid var(--border-color)', paddingTop: 'var(--space-4)' }}>
-              <h4 style={{ marginBottom: 'var(--space-3)' }}>Recent Reviews</h4>
-              {listing.farmerId?.userId ? (
-                <ReviewList userId={listing.farmerId.userId} />
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-3)' }}>
+                <h4 style={{ margin: 0 }}>Recent Reviews</h4>
+                <button 
+                  type="button" 
+                  onClick={() => setShowRateModal(true)} 
+                  style={{ background: 'none', border: 'none', color: 'var(--primary)', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600 }}
+                >
+                  + Add Review
+                </button>
+              </div>
+              {listing.farmerId?.userId || listing.userId ? (
+                <ReviewList key={reviewsKey} userId={listing.farmerId?.userId || listing.userId} />
               ) : (
                 <p style={{ color: 'var(--text-secondary)' }}>Review data unavailable.</p>
               )}
@@ -406,6 +456,14 @@ export default function CropDetail() {
           </div>
         </div>
       )}
+      {/* Rate Farmer Modal */}
+      <RateFarmerModal
+        isOpen={showRateModal}
+        listing={listing}
+        farmerName={farmerName}
+        onClose={() => setShowRateModal(false)}
+        onReviewSubmitted={handleReviewSubmitted}
+      />
     </div>
   );
 }

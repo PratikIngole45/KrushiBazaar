@@ -128,7 +128,7 @@ export const respondToOffer = asyncHandler(async (req, res) => {
   }
 
   const farmerProfile = await FarmerProfile.findOne({ userId: req.user._id });
-  if (offer.farmerId.toString() !== farmerProfile._id.toString()) {
+  if (!farmerProfile || offer.farmerId.toString() !== farmerProfile._id.toString()) {
     res.status(403);
     throw new Error('Not authorized to respond to this offer');
   }

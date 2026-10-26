@@ -41,29 +41,36 @@ export const createReview = asyncHandler(async (req, res, next) => {
     const { averageRating, count } = stats[0];
     const roundedAvg = Math.round(averageRating * 10) / 10;
 
-    // Update the profile of the reviewee
+    // Update the profile of the reviewee (handle both userId and _id matching)
     await FarmerProfile.findOneAndUpdate(
-      { userId: revieweeId },
+      { $or: [{ userId: revieweeId }, { _id: revieweeId }] },
       { 'rating.average': roundedAvg, 'rating.count': count }
     );
 
     await BuyerProfile.findOneAndUpdate(
-      { userId: revieweeId },
+      { $or: [{ userId: revieweeId }, { _id: revieweeId }] },
       { 'rating.average': roundedAvg, 'rating.count': count }
     );
   }
 
   // Notify the reviewee
-  const reviewerName = req.user.role === 'buyer' 
-    ? (await BuyerProfile.findOne({ userId: req.user._id }))?.fullName 
-    : (await FarmerProfile.findOne({ userId: req.user._id }))?.fullName;
+  let reviewerName = req.user.name;
+  if (req.user.role === 'buyer') {
+    const buyerProf = await BuyerProfile.findOne({ userId: req.user._id });
+    reviewerName = buyerProf?.fullName || req.user.name;
+  } else if (req.user.role === 'society') {
+    reviewerName = req.user.companyName || req.user.name;
+  } else if (req.user.role === 'farmer') {
+    const farmerProf = await FarmerProfile.findOne({ userId: req.user._id });
+    reviewerName = farmerProf?.fullName || req.user.name;
+  }
 
   await createNotification(
     revieweeId,
     'review',
     'New Review Received',
     `${reviewerName || 'A user'} gave you a ${rating}-star review.`,
-    `/${reviewerRole === 'buyer' ? 'farmer' : 'buyer'}/transactions` // Arbitrary link for now, could be profile
+    `/${(reviewerRole || req.user.role) === 'buyer' ? 'farmer' : 'buyer'}/transactions`
   );
 
   res.status(201).json(review);
@@ -74,9 +81,29 @@ export const createReview = asyncHandler(async (req, res, next) => {
 // @access  Public
 export const getUserReviews = asyncHandler(async (req, res, next) => {
   const reviews = await Review.find({ revieweeId: req.params.userId })
-    .populate('reviewerId', 'fullName role') 
-    .populate('listingId', 'cropName')
+    .populate('reviewerId', 'name companyName role profileImage mobileNumber') 
+    .populate('listingId', 'cropName cropVariety qualityGrade')
     .sort('-createdAt');
 
-  res.status(200).json(reviews);
+  // Enrich with BuyerProfile / FarmerProfile full name if user name is missing
+  const enrichedReviews = await Promise.all(reviews.map(async (rev) => {
+    const revObj = rev.toObject();
+    if (revObj.reviewerId && !revObj.reviewerId.name && !revObj.reviewerId.companyName) {
+      if (revObj.reviewerRole === 'buyer' || revObj.reviewerId.role === 'buyer') {
+        const bp = await BuyerProfile.findOne({ userId: revObj.reviewerId._id });
+        if (bp) {
+          revObj.reviewerId.name = bp.fullName || bp.companyName;
+          revObj.reviewerId.companyName = bp.companyName;
+        }
+      } else if (revObj.reviewerRole === 'farmer' || revObj.reviewerId.role === 'farmer') {
+        const fp = await FarmerProfile.findOne({ userId: revObj.reviewerId._id });
+        if (fp) {
+          revObj.reviewerId.name = fp.fullName;
+        }
+      }
+    }
+    return revObj;
+  }));
+
+  res.status(200).json(enrichedReviews);
 });

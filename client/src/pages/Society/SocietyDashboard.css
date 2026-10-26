@@ -1,5 +1,5 @@
 .society-dashboard {
-  padding: 2.5rem;
+  padding: 1.5rem 2rem;
   max-width: 1400px;
   margin: 0 auto;
   font-family: var(--font-body);
@@ -23,7 +23,7 @@
 }
 
 .dashboard-header {
-  margin-bottom: 2.5rem;
+  margin-bottom: 1.75rem;
   animation: fadeInDown 0.6s ease-out;
 }
 
@@ -802,4 +802,480 @@
   .no-print {
     display: none !important;
   }
+}
+
+/* ==========================================================================
+   SOCIETY OVERVIEW DASHBOARD - MATCHING FARMER DASHBOARD CLEAN HARMONY
+   ========================================================================== */
+
+.overview-container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6, 1.5rem);
+}
+
+/* Luxury Hero Welcome Card - Exact proportion and look as Farmer Dashboard */
+.welcome-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--bg-hero-gradient, linear-gradient(135deg, #1b5e20 0%, #2e7d32 100%));
+  padding: var(--space-6, 1.5rem) var(--space-8, 2rem);
+  border-radius: var(--radius-xl, 1rem);
+  color: #ffffff;
+  box-shadow: 0 10px 25px -5px rgba(46, 125, 50, 0.25);
+  position: relative;
+  overflow: hidden;
+}
+
+.welcome-text {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1, 4px);
+}
+
+.welcome-text h1 {
+  font-size: 1.55rem;
+  font-weight: 800;
+  color: #ffffff;
+  margin: 0 0 var(--space-1, 4px) 0;
+  letter-spacing: -0.015em;
+}
+
+.welcome-text p {
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.92rem;
+  margin: 0;
+}
+
+@media (max-width: 768px) {
+  .welcome-banner {
+    flex-direction: column;
+    gap: var(--space-4);
+    text-align: center;
+    padding: var(--space-5);
+  }
+}
+
+/* ---------- 4 Hero Metric Cards ---------- */
+.stats-cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.25rem;
+  margin-top: 0.25rem;
+}
+
+@media (max-width: 1200px) {
+  .stats-cards {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .stats-cards {
+    grid-template-columns: 1fr;
+  }
+}
+
+.dash-stat-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 1.25rem;
+  padding: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 1.15rem;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.03), 0 1px 3px rgba(0, 0, 0, 0.02);
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.dash-stat-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 4px;
+  background: transparent;
+  transition: background 0.3s ease;
+}
+
+.dash-stat-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 16px 32px rgba(16, 185, 129, 0.08), 0 4px 12px rgba(0, 0, 0, 0.04);
+  border-color: #a7f3d0;
+}
+
+.dash-stat-card:hover::before {
+  background: linear-gradient(90deg, #10b981, #059669);
+}
+
+.dash-stat-icon {
+  width: 58px;
+  height: 58px;
+  border-radius: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.75rem;
+  flex-shrink: 0;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.08);
+  transition: transform 0.3s ease;
+}
+
+.dash-stat-card:hover .dash-stat-icon {
+  transform: scale(1.08) rotate(-2deg);
+}
+
+.icon-gradient-green {
+  background: linear-gradient(135deg, #10b981 0%, #047857 100%) !important;
+  color: white !important;
+}
+
+.icon-gradient-gold {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%) !important;
+  color: white !important;
+}
+
+.icon-gradient-blue {
+  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%) !important;
+  color: white !important;
+}
+
+.icon-gradient-red {
+  background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%) !important;
+  color: white !important;
+}
+
+.dash-stat-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+}
+
+.dash-stat-value {
+  font-family: var(--font-heading);
+  font-size: 1.85rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.dash-stat-label {
+  font-size: 0.88rem;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.card-click-hint {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #10b981;
+  background: #f0fdf4;
+  padding: 2px 8px;
+  border-radius: 10px;
+  border: 1px solid #bbf7d0;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-3px);
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+.dash-stat-card:hover .card-click-hint,
+.quick-stat-item:hover .card-click-hint,
+.stat-clickable:hover .card-click-hint {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+  background: #10b981;
+  color: #ffffff;
+  border-color: #10b981;
+}
+
+/* ---------- 3 Secondary Quick KPI Cards ---------- */
+.quick-stats-container {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.25rem;
+}
+
+@media (max-width: 900px) {
+  .quick-stats-container {
+    grid-template-columns: 1fr;
+  }
+}
+
+.quick-stat-item {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 1rem;
+  padding: 1.15rem 1.4rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
+  transition: all 0.25s ease;
+  position: relative;
+  cursor: pointer;
+}
+
+.quick-stat-item:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.04);
+  border-color: #cbd5e1;
+}
+
+.quick-stat-item .qs-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.4rem;
+  flex-shrink: 0;
+}
+
+.quick-stat-item .qs-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.quick-stat-item .qs-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.quick-stat-item .qs-value {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.quick-stat-item .qs-value.highlight {
+  color: #059669;
+}
+
+.quick-stat-item .qs-value.highlight-primary {
+  color: var(--primary-color, #16a34a);
+}
+
+/* ==========================================================================
+   REDESIGNED WORKFLOW CARDS - ELEVATED MODERN UI (REPLACING IMAGE 3)
+   ========================================================================== */
+.society-workflow-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-6, 1.5rem);
+}
+
+@media (max-width: 992px) {
+  .society-workflow-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.society-workflow-card {
+  background: #ffffff;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: 1.25rem;
+  padding: 1.4rem 1.6rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.02), 0 1px 3px rgba(0, 0, 0, 0.03);
+  transition: all 0.3s ease;
+  position: relative;
+}
+
+.society-workflow-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.06);
+  border-color: #86efac;
+}
+
+.workflow-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  border-bottom: 1px solid rgba(241, 245, 249, 0.9);
+  padding-bottom: 0.85rem;
+}
+
+.workflow-header-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.workflow-title {
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  letter-spacing: -0.01em;
+}
+
+.workflow-title-icon {
+  font-size: 1.2rem;
+}
+
+.workflow-subtitle {
+  font-size: 0.82rem;
+  color: #64748b;
+  margin: 0;
+  font-weight: 500;
+}
+
+.workflow-status-badge {
+  background: #f0fdf4;
+  color: #166534;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 4px 12px;
+  border-radius: 50px;
+  border: 1px solid #bbf7d0;
+  white-space: nowrap;
+}
+
+.workflow-track {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+  padding: 0.4rem 0.5rem 0.2rem;
+}
+
+.workflow-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  z-index: 2;
+  position: relative;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  min-width: 68px;
+}
+
+.workflow-node:hover {
+  transform: translateY(-2px);
+}
+
+.workflow-node:hover .node-icon-circle {
+  transform: scale(1.1);
+  box-shadow: 0 6px 16px rgba(16, 185, 129, 0.25);
+  border-color: #10b981;
+}
+
+.node-icon-circle {
+  width: 46px;
+  height: 46px;
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+  border: 2px solid #e2e8f0;
+  transition: all 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.node-name {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #1e293b;
+  margin-top: 2px;
+}
+
+.node-count-pill {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #64748b;
+  background: #f1f5f9;
+  padding: 2px 8px;
+  border-radius: 50px;
+  border: 1px solid rgba(226, 232, 240, 0.6);
+  white-space: nowrap;
+}
+
+.workflow-connector {
+  flex: 1;
+  height: 3px;
+  background: linear-gradient(90deg, #dcfce7, #86efac);
+  margin: 0 -8px;
+  position: relative;
+  top: -18px;
+  z-index: 1;
+  border-radius: 2px;
+}
+
+/* Action Board Styles */
+.action-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 1.25rem;
+  margin-top: 0;
+}
+
+.action-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 1rem;
+  padding: 1.25rem 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.02);
+  transition: all 0.25s ease;
+}
+
+.action-card:hover {
+  border-color: #10b981;
+  box-shadow: 0 8px 20px rgba(16, 185, 129, 0.06);
+  transform: translateY(-2px);
+}
+
+.action-icon {
+  font-size: 2rem;
+  flex-shrink: 0;
+}
+
+.action-content {
+  flex: 1;
+}
+
+.action-content h4 {
+  margin: 0 0 4px 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.action-content p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #64748b;
 }

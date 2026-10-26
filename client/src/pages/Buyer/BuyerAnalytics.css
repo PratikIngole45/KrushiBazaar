@@ -1,154 +1,560 @@
+/* =========================================================
+   BUYER PURCHASE ANALYTICS DASHBOARD - MODERN UI
+   ========================================================= */
+
 .analytics-page {
-  padding: 20px 32px;
+  padding: 1.5rem 2rem 3rem 2rem;
   max-width: 1400px;
   margin: 0 auto;
 }
 
-.page-header {
-  margin-bottom: 20px;
+/* Page Header */
+.buyer-analytics-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 1.75rem;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.buyer-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #eff6ff;
+  color: #1e40af;
+  border: 1px solid #bfdbfe;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
 }
 
 .page-title {
   font-size: 1.75rem;
-  font-weight: 700;
-  color: #111827;
-  letter-spacing: -0.5px;
-  margin: 0 0 8px 0;
-  display: flex;
-  align-items: center;
-  gap: 12px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.02em;
+  margin: 0 0 0.35rem 0;
 }
 
 .page-subtitle {
-  color: #6b7280;
-  font-size: 1.05rem;
+  color: #64748b;
+  font-size: 0.95rem;
   margin: 0;
+  line-height: 1.45;
 }
 
-/* Stats Cards Grid */
+.buyer-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.buyer-header-actions .time-select {
+  padding: 0.55rem 1.15rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #1e293b;
+  background: white;
+  cursor: pointer;
+  outline: none;
+  transition: all 0.2s ease;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.buyer-header-actions .time-select:hover,
+.buyer-header-actions .time-select:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.btn-export-csv {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #0f172a;
+  color: #ffffff;
+  border: 1px solid #0f172a;
+  padding: 0.55rem 1.15rem;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+}
+
+.btn-export-csv:hover {
+  background: #1e293b;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2);
+}
+
+/* =========================================================
+   TOP 4 CLICKABLE STAT CARDS (VIEW DETAILS ONLY ON HOVER)
+   ========================================================= */
+
 .stats-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 20px;
-  margin-bottom: 20px !important;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 1.25rem;
+  margin-bottom: 1.75rem !important;
 }
 
 .dash-stat-card {
   background: #ffffff;
   border-radius: 16px;
-  padding: 20px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
-  border: 1px solid #f3f4f6;
+  padding: 1.25rem 1.15rem;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.03);
+  border: 1px solid #e2e8f0;
   display: flex;
   align-items: center;
-  gap: 20px;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  gap: 0.85rem;
+  position: relative;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  min-width: 0;
+  overflow: visible;
 }
 
-.dash-stat-card:hover {
+.dash-stat-card.stat-clickable {
+  cursor: pointer;
+  user-select: none;
+}
+
+.dash-stat-card.stat-clickable:hover {
   transform: translateY(-4px);
-  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 12px 24px rgba(37, 99, 235, 0.1);
+  border-color: #93c5fd;
+}
+
+/* View Details Pill - ONLY ON HOVER */
+.card-click-hint {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #2563eb;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 12px;
+  padding: 2px 8px;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-3px);
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.dash-stat-card.stat-clickable:hover .card-click-hint {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+  background: #2563eb;
+  color: #ffffff;
 }
 
 .stat-icon-wrapper {
-  width: 64px;
-  height: 64px;
-  border-radius: 16px;
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  border-radius: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.8rem;
+  font-size: 1.5rem;
   flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
 }
 
 .stat-icon-wrapper.purchases {
-  background: #dcfce7;
+  background: linear-gradient(135deg, #dcfce7, #bbf7d0);
   color: #166534;
 }
 
 .stat-icon-wrapper.spent {
-  background: #dbeafe;
+  background: linear-gradient(135deg, #dbeafe, #bfdbfe);
   color: #1e40af;
 }
 
 .stat-icon-wrapper.rate {
-  background: #fef3c7;
+  background: linear-gradient(135deg, #fef3c7, #fef08a);
   color: #92400e;
+}
+
+.stat-icon-wrapper.savings {
+  background: linear-gradient(135deg, #ecfdf5, #a7f3d0);
+  color: #065f46;
 }
 
 .dash-stat-info {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
 }
 
 .dash-stat-label {
-  font-size: 0.9rem;
-  color: #6b7280;
+  font-size: 0.8rem;
+  color: #64748b;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.03em;
 }
 
+/* Crucial: Prevent clipping on currency/numbers */
 .dash-stat-value {
-  font-size: 1.75rem;
+  font-size: clamp(1.2rem, 1.35vw, 1.45rem);
   font-weight: 800;
-  color: #111827;
-  letter-spacing: -1px;
+  color: #0f172a;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: visible;
 }
 
-/* Charts Section */
+.dash-stat-micro {
+  font-size: 0.74rem;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+
+.dash-stat-micro strong {
+  color: #334155;
+}
+
+/* =========================================================
+   SOURCING SLA & OPERATIONAL QUALITY RIBBON
+   ========================================================= */
+
+.sla-ribbon {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+  background: white;
+  border-radius: 16px;
+  padding: 1.15rem 1.5rem;
+  margin-bottom: 2rem;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
+}
+
+.sla-item {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.sla-icon {
+  font-size: 1.5rem;
+  background: #f8fafc;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #f1f5f9;
+}
+
+.sla-val {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #1e293b;
+}
+
+.sla-lbl {
+  font-size: 0.75rem;
+  color: #64748b;
+  font-weight: 500;
+}
+
+/* =========================================================
+   CHARTS & SECTIONS GRID
+   ========================================================= */
+
 .charts-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
+  gap: 1.75rem;
 }
 
 .chart-card {
   background: #ffffff;
-  border-radius: 16px;
-  padding: 20px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
-  border: 1px solid #f3f4f6;
+  border-radius: 18px;
+  padding: 1.75rem;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.03);
+  display: flex;
+  flex-direction: column;
+  transition: box-shadow 0.2s ease;
 }
 
-.chart-card h3 {
-  margin: 0 0 16px 0;
-  font-size: 1.15rem;
+.chart-card:hover {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+}
+
+.chart-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 1rem;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.chart-card-header h3 {
+  font-size: 1.12rem;
   font-weight: 700;
-  color: #111827;
-  letter-spacing: -0.3px;
+  color: #0f172a;
+  margin: 0 0 0.25rem 0;
+}
+
+.chart-card-header p {
+  font-size: 0.82rem;
+  color: #64748b;
+  margin: 0;
+}
+
+.chart-legend-box {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.legend-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+
+.spent-legend {
+  background: #eff6ff;
+  color: #1e40af;
+}
+
+.saved-legend {
+  background: #ecfdf5;
+  color: #065f46;
+}
+
+.legend-badge .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.spent-legend .dot { background: #1e88e5; }
+.saved-legend .dot { background: #16a34a; }
+
+.card-badge-pill {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #16a34a;
+  background: #ecfdf5;
+  border: 1px solid #bbf7d0;
+  padding: 3px 10px;
+  border-radius: 20px;
+}
+
+.btn-table-action {
+  background: white;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  padding: 5px 12px;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-table-action:hover {
+  background: #f8fafc;
+  border-color: #2563eb;
+  color: #1e40af;
+}
+
+/* =========================================================
+   TOP COMMODITIES DATA TABLE
+   ========================================================= */
+
+.commodities-table-wrap {
+  overflow-x: auto;
+  margin-top: 0.5rem;
+}
+
+.buyer-data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.buyer-data-table th {
+  text-align: left;
+  padding: 0.65rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: 2px solid #e2e8f0;
+}
+
+.buyer-data-table td {
+  padding: 0.85rem 0.75rem;
+  border-bottom: 1px solid #f1f5f9;
+  color: #1e293b;
+}
+
+.crop-td-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.crop-td-icon {
+  font-size: 1.4rem;
+}
+
+.crop-td-sub {
+  font-size: 0.74rem;
+  color: #64748b;
+}
+
+.crop-vol-pill {
+  background: #f1f5f9;
+  color: #334155;
+  font-weight: 700;
+  font-size: 0.78rem;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+
+.crop-grade-pill {
+  background: #ecfdf5;
+  color: #166534;
+  font-weight: 700;
+  font-size: 0.75rem;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid #bbf7d0;
+}
+
+/* =========================================================
+   COOPERATIVE SOCIETY PARTNER CARDS
+   ========================================================= */
+
+.society-partners-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.society-partner-card {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.85rem 1rem;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  transition: all 0.2s ease;
+}
+
+.society-partner-card:hover {
+  background: white;
+  border-color: #cbd5e1;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
+}
+
+.spc-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  flex-shrink: 0;
+}
+
+.spc-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.spc-name-row {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-bottom: 2px;
 }
 
-.recharts-cartesian-axis-tick-value {
-  font-family: 'Inter', sans-serif;
-  font-size: 0.8rem;
-  font-weight: 500;
-  fill: #6b7280;
+.spc-name-row strong {
+  font-size: 0.9rem;
+  color: #0f172a;
 }
 
-.recharts-tooltip-wrapper {
-  outline: none;
+.spc-verified {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #16a34a;
+  background: #dcfce7;
+  padding: 1px 6px;
+  border-radius: 8px;
 }
 
-.custom-recharts-tooltip {
-  background: rgba(255, 255, 255, 0.95) !important;
-  border-radius: 12px !important;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1) !important;
-  border: none !important;
-  padding: 12px 16px !important;
-  font-family: 'Inter', sans-serif;
+.spc-meta {
+  display: flex;
+  gap: 12px;
+  font-size: 0.75rem;
+  color: #64748b;
+  flex-wrap: wrap;
 }
 
+.spc-spend {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.spc-spend-val {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #1e293b;
+}
+
+.spc-spend-lbl {
+  font-size: 0.7rem;
+  color: #64748b;
+}
+
+/* Responsive adjustments */
 @media (max-width: 768px) {
+  .analytics-page {
+    padding: 1rem;
+  }
   .charts-grid {
     grid-template-columns: 1fr;
   }
-  
-  .analytics-page {
-    padding: 16px;
+  .stats-cards {
+    grid-template-columns: 1fr;
+  }
+  .buyer-analytics-header {
+    flex-direction: column;
   }
 }

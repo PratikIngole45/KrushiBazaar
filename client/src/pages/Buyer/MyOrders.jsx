@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useAuth } from '../../context/AuthContext';
 import { Link } from 'react-router-dom';
+import ThreePartyPaymentTracker from '../../components/common/ThreePartyPaymentTracker';
 
 export default function MyOrders() {
   const { user, socket } = useAuth();
@@ -14,7 +15,7 @@ export default function MyOrders() {
     fetchOrders();
 
     if (!socket) return;
-    
+
     const handleOrderUpdate = (updatedOrder) => {
       setOrders(prevOrders => {
         const exists = prevOrders.find(o => o._id === updatedOrder._id);
@@ -48,7 +49,7 @@ export default function MyOrders() {
 
   return (
     <div className="offers-page animate-fade-in" style={{ padding: '20px', maxWidth: '1000px', margin: '0 auto' }}>
-      <h1 style={{ marginBottom: '24px' }}>My Orders</h1>
+      <h1 style={{ marginBottom: '24px' }}>My Orders & Payment Verification</h1>
 
       {orders.length === 0 ? (
         <div className="card" style={{ textAlign: 'center', padding: '40px' }}>
@@ -58,93 +59,126 @@ export default function MyOrders() {
           <Link to="/buyer/marketplace" className="btn btn-primary">Go to Marketplace</Link>
         </div>
       ) : (
-        <div className="offers-list" style={{ display: 'grid', gap: '16px' }}>
+        <div className="offers-list" style={{ display: 'grid', gap: '20px' }}>
           {orders.map(order => (
-            <div key={order._id} className="card premium-card" style={{ 
-              display: 'flex', 
-              justifyContent: 'space-between', 
-              alignItems: 'center',
+            <div key={order._id} className="card premium-card" style={{
+              display: 'flex',
+              flexDirection: 'column',
               padding: '24px',
-              border: '1px solid rgba(230,230,235,0.8)',
-              borderRadius: '1.2rem',
-              boxShadow: '0 8px 24px rgba(0,0,0,0.03)',
-              transition: 'transform 0.2s ease, box-shadow 0.2s ease'
+              border: '1px solid #e2e8f0',
+              borderRadius: '16px',
+              boxShadow: '0 4px 20px rgba(0, 0, 0, 0.04)',
+              gap: '16px',
+              background: '#ffffff'
             }}>
-              <div className="offer-info" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <h3 style={{ margin: '0', fontSize: '1.4rem', fontWeight: '800', color: 'var(--text-primary)' }}>
-                  {order.cropListingId?.cropName} {order.cropListingId?.qualityGrade ? `(Grade ${order.cropListingId.qualityGrade})` : ''}
-                </h3>
-                
-                <div style={{ display: 'flex', alignItems: 'center', gap: '16px', color: 'var(--text-secondary)', flexWrap: 'wrap' }}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span style={{ background: 'rgba(59, 130, 246, 0.1)', padding: '4px 8px', borderRadius: '6px', color: 'var(--accent)', fontSize: '0.85rem', fontWeight: '700' }}>Society</span>
-                    <span style={{ fontWeight: '500' }}>{order.societyId?.name || 'Society'}</span>
+              {/* Header: Title, Grade, Order ID & Action Buttons */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', borderBottom: '1px solid #f1f5f9', paddingBottom: '14px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                  <h3 style={{ margin: 0, fontSize: '1.35rem', fontWeight: '800', color: 'var(--text-primary, #0f172a)' }}>
+                    {order.cropListingId?.cropName || 'Crop Order'}
+                  </h3>
+                  {order.cropListingId?.qualityGrade && (
+                    <span style={{
+                      background: '#f0fdf4',
+                      color: '#166534',
+                      border: '1px solid #bbf7d0',
+                      padding: '2px 8px',
+                      borderRadius: '6px',
+                      fontSize: '0.8rem',
+                      fontWeight: '700'
+                    }}>
+                      Grade {order.cropListingId.qualityGrade}
+                    </span>
+                  )}
+                  <span style={{ color: '#94a3b8', fontSize: '0.82rem', fontWeight: '600' }}>
+                    #{order._id.slice(-6).toUpperCase()}
                   </span>
-                  <span style={{ color: 'var(--border-color)' }}>|</span>
-                  <span>📦 {order.quantity} {order.cropListingId?.unit}</span>
-                  <span style={{ color: 'var(--border-color)' }}>|</span>
-                  <span>🕒 {new Date(order.createdAt).toLocaleDateString('en-IN')}</span>
-                </div>
-                
-                <div style={{ 
-                  marginTop: '12px', 
-                  background: 'rgba(34, 197, 94, 0.05)', 
-                  padding: '12px 20px', 
-                  borderRadius: '12px', 
-                  border: '1px dashed rgba(34, 197, 94, 0.3)',
-                  display: 'inline-block',
-                  alignSelf: 'flex-start'
-                }}>
-                  <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--green-800)' }}>
-                    <strong>Total Order Value:</strong> <span style={{ fontSize: '1.3rem', fontWeight: '800', marginLeft: '6px', color: 'var(--green-700)' }}>₹{order.totalPrice?.toLocaleString('en-IN')}</span>
-                  </p>
                 </div>
 
-                {order.transportationDetails && order.transportationDetails.partnerName && (
-                  <div style={{ 
-                    marginTop: '12px', 
-                    background: '#f8fafc', 
-                    padding: '12px 16px', 
-                    borderRadius: '8px', 
-                    border: '1px solid #e2e8f0',
-                    fontSize: '0.9rem'
-                  }}>
-                    <h4 style={{ margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: '6px', color: '#334155' }}>
-                      🚛 Transport Details Assigned
-                    </h4>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', color: '#475569' }}>
-                      <div><strong>Partner:</strong> {order.transportationDetails.partnerName}</div>
-                      <div><strong>Vehicle:</strong> {order.transportationDetails.vehicleNumber}</div>
-                      <div><strong>Driver:</strong> {order.transportationDetails.driverContact}</div>
-                      {order.transportationDetails.estimatedDelivery && (
-                        <div><strong>Est. Delivery:</strong> {new Date(order.transportationDetails.estimatedDelivery).toLocaleDateString('en-IN')}</div>
-                      )}
-                    </div>
-                  </div>
-                )}
+                {/* Right: Quick Action Buttons */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <button 
+                    className="btn btn-outline btn-sm" 
+                    onClick={() => setViewOrderModal(order)}
+                    style={{ fontSize: '0.82rem', padding: '6px 12px', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: '600' }}
+                  >
+                    <span>📋</span> Order Details
+                  </button>
+                  <Link 
+                    to={`/buyer/payments-delivery?orderId=${order._id}`} 
+                    className="btn btn-primary btn-sm" 
+                    style={{ fontSize: '0.82rem', padding: '6px 14px', borderRadius: '8px', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: '600' }}
+                  >
+                    <span>🚚</span> Track in Payments & Delivery
+                  </Link>
+                </div>
               </div>
 
-              <div className="offer-actions" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '16px', minWidth: '150px' }}>
-                <span className={`badge ${
-                    ['placed', 'society_accepted'].includes(order.status) ? 'badge-amber' : 
-                    ['transport_assigned', 'in_transit'].includes(order.status) ? 'badge-blue' :
-                    ['delivered', 'buyer_paid_society', 'completed'].includes(order.status) ? 'badge-green' : 'badge-gray'
-                  }`} style={{ padding: '8px 16px', fontSize: '0.85rem', letterSpacing: '0.5px' }}>
-                    {order.status.toUpperCase().replace(/_/g, ' ')}
-                </span>
-                
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <button className="btn btn-outline btn-sm" onClick={() => setViewOrderModal(order)}>📋 Details</button>
-                  <Link to={`/track/${order._id}`} className="btn btn-primary btn-sm" target="_blank" rel="noopener noreferrer">📍 Track</Link>
+              {/* Overview Strip: Society, Quantity, Date, Total Price & Leg Badges */}
+              <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '12px',
+                background: '#f8fafc',
+                padding: '12px 16px',
+                borderRadius: '12px',
+                border: '1px solid #f1f5f9'
+              }}>
+                {/* Meta details */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap', fontSize: '0.88rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <span style={{ color: '#64748b' }}>🏢 Society:</span>
+                    <strong style={{ color: '#1e293b' }}>{order.societyId?.companyName || order.societyId?.name || 'Society'}</strong>
+                  </div>
+                  <span style={{ color: '#cbd5e1' }}>•</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <span style={{ color: '#64748b' }}>📦 Quantity:</span>
+                    <strong style={{ color: '#1e293b' }}>{order.quantity} {order.cropListingId?.unit || order.unit || 'Quintal'}</strong>
+                  </div>
+                  <span style={{ color: '#cbd5e1' }}>•</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <span style={{ color: '#64748b' }}>🕒 Placed:</span>
+                    <span style={{ color: '#475569', fontWeight: '500' }}>{new Date(order.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
+                  </div>
                 </div>
 
-                {['delivered', 'buyer_paid_society', 'completed'].includes(order.status) && (
-                  <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '10px' }}>
-                    <p style={{ fontSize: '0.9rem', color: 'var(--green-700)', fontWeight: '700', margin: 0, background: 'rgba(34, 197, 94, 0.1)', padding: '4px 12px', borderRadius: '50px' }}>
-                      Order Delivered! 🎉
-                    </p>
+                {/* Total Value Pill & Pipeline Badges */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                  <div style={{
+                    background: '#ecfdf5',
+                    border: '1px solid #10b981',
+                    padding: '5px 12px',
+                    borderRadius: '8px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px'
+                  }}>
+                    <span style={{ fontSize: '0.75rem', fontWeight: '700', color: '#047857', textTransform: 'uppercase' }}>Total Value:</span>
+                    <span style={{ fontSize: '1.05rem', fontWeight: '800', color: '#065f46' }}>₹{order.totalPrice?.toLocaleString('en-IN')}</span>
                   </div>
-                )}
+
+                  <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <span className={`badge ${['buyer_paid_society', 'completed'].includes(order.status) || order.paymentDetails?.buyerToSocietyStatus === 'received' ? 'badge-green' : 'badge-amber'}`} style={{ padding: '4px 10px', fontSize: '0.76rem', borderRadius: '6px', whiteSpace: 'nowrap' }}>
+                      Buyer ➔ Society: {order.paymentDetails?.buyerToSocietyStatus === 'received' ? '✅ Paid' : order.paymentDetails?.buyerToSocietyStatus === 'sent' ? '⏳ Sent' : '⏳ Pending'}
+                    </span>
+                    <span className={`badge ${order.paymentDetails?.societyToFarmerStatus === 'received' ? 'badge-green' : order.paymentDetails?.societyToFarmerStatus === 'sent' ? 'badge-amber' : 'badge-gray'}`} style={{ padding: '4px 10px', fontSize: '0.76rem', borderRadius: '6px', whiteSpace: 'nowrap' }}>
+                      Payment to Farmer: {order.paymentDetails?.societyToFarmerStatus === 'received' ? '✅ Done' : order.paymentDetails?.societyToFarmerStatus === 'sent' ? '📤 Sent' : '⏳ Not Done'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Embedded Three-Party Transparent Payment Tracker */}
+              <div style={{ marginTop: '4px' }}>
+                <ThreePartyPaymentTracker
+                  order={order}
+                  onUpdate={(updatedOrder) => {
+                    setOrders(prev => prev.map(o => o._id === updatedOrder._id ? updatedOrder : o));
+                  }}
+                  compact={true}
+                />
               </div>
             </div>
           ))}
@@ -187,7 +221,7 @@ export default function MyOrders() {
                     <>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                         <span style={{ color: '#64748b' }}>Address:</span>
-                        <strong style={{ textAlign: 'right' }}>{viewOrderModal.deliveryAddress}<br/>{viewOrderModal.taluka ? `${viewOrderModal.taluka}, ` : ''}{viewOrderModal.district}, {viewOrderModal.state} - {viewOrderModal.pincode}</strong>
+                        <strong style={{ textAlign: 'right' }}>{viewOrderModal.deliveryAddress}<br />{viewOrderModal.taluka ? `${viewOrderModal.taluka}, ` : ''}{viewOrderModal.district}, {viewOrderModal.state} - {viewOrderModal.pincode}</strong>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                         <span style={{ color: '#64748b' }}>Preferred Date:</span>
@@ -235,8 +269,20 @@ export default function MyOrders() {
                   </div>
                 </div>
               )}
+
+              {/* 3-Party Payment Tracker */}
+              <div>
+                <h4 style={{ margin: '0 0 10px 0', color: '#334155', borderBottom: '1px solid #e2e8f0', paddingBottom: '5px' }}>Payment Status & Verification</h4>
+                <ThreePartyPaymentTracker
+                  order={viewOrderModal}
+                  onUpdate={(updatedOrder) => {
+                    setViewOrderModal(updatedOrder);
+                    setOrders(prev => prev.map(o => o._id === updatedOrder._id ? updatedOrder : o));
+                  }}
+                />
+              </div>
             </div>
-            
+
             <div className="no-print" style={{ marginTop: '25px', display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
               <button className="btn btn-primary" onClick={() => window.print()} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 📥 Download Document

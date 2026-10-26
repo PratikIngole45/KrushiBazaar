@@ -110,23 +110,24 @@ export default function Traceability() {
               </div>
             </div>
 
-            {/* Step 3: Packaging & Warehouse */}
-            <div className={`timeline-step ${listing.packagingDetails ? 'completed' : 'pending'}`}>
-              <div className="step-icon">📦</div>
+            {/* Step 3: Society Procurement & Pricing */}
+            <div className={`timeline-step ${['farmer_accepted_price', 'published', 'sold', 'delivered'].includes(listing.status) ? 'completed' : 'pending'}`}>
+              <div className="step-icon">🤝</div>
               <div className="step-content card-glass">
-                <h4>3. Packaging & Storage</h4>
-                {listing.packagingDetails ? (
+                <h4>3. Society Procurement & Agreement</h4>
+                {['farmer_accepted_price', 'published', 'sold', 'delivered'].includes(listing.status) ? (
                   <>
                     <div className="step-details">
-                      <p><strong>Batch Number:</strong> {listing.packagingDetails.batchNumber}</p>
-                      <p><strong>Packaged On:</strong> {new Date(listing.packagingDetails.packagedAt).toLocaleDateString('en-IN')}</p>
-                      <p><strong>Warehouse Location:</strong> {listing.warehouseLocation?.address || 'Society Head Office'}</p>
-                      <p><strong>Storage Slot:</strong> Rack {listing.warehouseLocation?.rack}, Shelf {listing.warehouseLocation?.shelf}</p>
+                      <p><strong>Procured By:</strong> {listing.societyId?.companyName || listing.societyId?.name || 'Cooperative Society'}</p>
+                      <p><strong>Certified Quality:</strong> Grade {listing.qualityGrade || 'A'}</p>
+                      {listing.packagingDetails?.batchNumber && (
+                        <p><strong>Batch Number:</strong> {listing.packagingDetails.batchNumber}</p>
+                      )}
                     </div>
-                    <div className="step-status">Secured in Warehouse</div>
+                    <div className="step-status">Procurement Finalized</div>
                   </>
                 ) : (
-                  <p className="step-pending">Awaiting packaging and warehouse assignment.</p>
+                  <p className="step-pending">Procurement agreement in progress with society.</p>
                 )}
               </div>
             </div>

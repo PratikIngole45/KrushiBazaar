@@ -17,8 +17,8 @@ export const fetchLiveGovernmentData = async (queryParams) => {
     return null; // Return null to signal the controller to use the fallback database
   }
 
-  // Loop backwards up to 7 days
-  const maxAttempts = 7; 
+  // Loop backwards up to 2 days to avoid long delays
+  const maxAttempts = 2; 
   let currentDate = new Date(); // Start with today
 
   // If the user provided a calendar date (DD/MM/YYYY), start looping backwards from that date
@@ -47,7 +47,7 @@ export const fetchLiveGovernmentData = async (queryParams) => {
       }
 
       const response = await axios.get(API_BASE_URL, {
-        timeout: 5000,
+        timeout: 2500,
         params: {
           'api-key': apiKey,
           format: 'json',

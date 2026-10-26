@@ -13,11 +13,12 @@ const CropListingSchema = new mongoose.Schema({
   // Quantity & Pricing
   quantity: { type: Number, required: true },
   unit: { type: String, enum: ['Kg', 'Quintal', 'Ton', 'Dozen', 'Piece'], required: true },
-  expectedPrice: { type: Number, required: true }, // per unit
-  minimumPrice: { type: Number, required: true }, // per unit — lowest the farmer will accept
+  askingPrice: { type: Number }, // Single required farmer asking/expected price
+  expectedPrice: { type: Number }, // Maintained for backward-compatibility
+  minimumPrice: { type: Number }, // Maintained for backward-compatibility
 
   // Quality
-  qualityGrade: { type: String, enum: ['A', 'B', 'C', 'Premium', 'Rejected'] },
+  qualityGrade: { type: String, enum: ['A', 'B', 'C', 'Premium', 'Rejected', 'Grade A', 'Grade B', 'Grade C'] },
   isOrganic: { type: Boolean, default: false },
   moisturePercentage: { type: Number },
   harvestDate: { type: Date },
@@ -135,7 +136,15 @@ const CropListingSchema = new mongoose.Schema({
 
 CropListingSchema.index({ 'pickupLocation.coordinates': '2dsphere' });
 CropListingSchema.index({ cropName: 'text', description: 'text', cropCategory: 'text' });
-CropListingSchema.index({ status: 1, cropCategory: 1, 'pickupLocation.state': 1 });
+CropListingSchema.pre('validate', function(next) {
+  const price = this.askingPrice || this.expectedPrice || this.minimumPrice;
+  if (price !== undefined && price !== null) {
+    if (!this.askingPrice) this.askingPrice = price;
+    if (!this.expectedPrice) this.expectedPrice = price;
+    if (!this.minimumPrice) this.minimumPrice = price;
+  }
+  if (typeof next === 'function') next();
+});
 
 const CropListing = mongoose.model('CropListing', CropListingSchema);
 export default CropListing;

@@ -1,16 +1,20 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../../context/AuthContext';
 import WeatherWidget from '../../components/farmer/WeatherWidget';
 import AIChatbot from '../../components/farmer/AIChatbot';
+import FarmerStatDetailModal from '../../components/farmer/FarmerStatDetailModal';
 import './FarmerDashboard.css';
 
 export default function FarmerDashboard() {
   const { user } = useAuth();
+  const navigate = useNavigate();
 
   // State for dynamic data
   const [stats, setStats] = useState(null);
+  const [analyticsData, setAnalyticsData] = useState(null);
+  const [activeStatModal, setActiveStatModal] = useState(null);
   const [notifications, setNotifications] = useState([]);
   const [marketPrices, setMarketPrices] = useState([]);
   const [insights, setInsights] = useState(null);
@@ -26,18 +30,27 @@ export default function FarmerDashboard() {
 
         const config = { headers: { Authorization: `Bearer ${token}` } };
 
-        // Fetch data in parallel
-        const [statsRes, notifRes, priceRes, insightRes] = await Promise.all([
+        // Fetch data in parallel with fault tolerance
+        const results = await Promise.allSettled([
           axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/analytics/farmer`, config),
           axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/notifications`, config),
-          axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/market-prices?state=${encodeURIComponent(user.state || 'Maharashtra')}`),
+          axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/market-prices?state=${encodeURIComponent(user?.state || 'Maharashtra')}`),
           axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/insights/dashboard`, config)
         ]);
 
-        setStats(statsRes.data.summary);
-        setNotifications(notifRes.data.slice(0, 5)); // Get top 5 recent notifications
-        setMarketPrices(priceRes.data.slice(0, 4));  // Get top 4 prices
-        setInsights(insightRes.data);
+        if (results[0].status === 'fulfilled') {
+          setStats(results[0].value.data.summary);
+          setAnalyticsData(results[0].value.data);
+        }
+        if (results[1].status === 'fulfilled') {
+          setNotifications(results[1].value.data.slice(0, 5));
+        }
+        if (results[2].status === 'fulfilled') {
+          setMarketPrices(results[2].value.data.slice(0, 4));
+        }
+        if (results[3].status === 'fulfilled') {
+          setInsights(results[3].value.data);
+        }
       } catch (error) {
         console.error('Error fetching dashboard data:', error);
       } finally {
@@ -160,35 +173,60 @@ export default function FarmerDashboard() {
           <h1>नमस्कार, {user?.name || 'Farmer'}! 🌾</h1>
           <p>Here's your farm business overview for today</p>
         </div>
-        <Link to="/farmer/create-listing" className="btn btn-primary">
-          ➕ Create New Listing
-        </Link>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          <Link to="/farmer/offers" className="btn btn-outline" style={{ background: '#fff', borderRadius: '8px', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            💰 View Offers
+          </Link>
+          <Link to="/farmer/create-listing" className="btn btn-primary" style={{ textDecoration: 'none' }}>
+            ➕ Add Crop Listing
+          </Link>
+        </div>
       </div>
 
       {/* Stats Cards */}
       <div className="stats-cards">
-        <div className="dash-stat-card">
+        <div 
+          className="dash-stat-card stat-clickable"
+          onClick={() => setActiveStatModal('active_listings')}
+          title="Click to view all active crop listings"
+        >
+          <span className="card-click-hint">View details ↗</span>
           <div className="dash-stat-icon icon-gradient-green">🌾</div>
           <div className="dash-stat-info">
             <span className="dash-stat-value">{stats?.activeListings || 0}</span>
             <span className="dash-stat-label">Active Listings</span>
           </div>
         </div>
-        <div className="dash-stat-card">
+        <div 
+          className="dash-stat-card stat-clickable"
+          onClick={() => setActiveStatModal('pending_offers')}
+          title="Click to view pending society & buyer offers"
+        >
+          <span className="card-click-hint">View details ↗</span>
           <div className="dash-stat-icon icon-gradient-gold">💰</div>
           <div className="dash-stat-info">
             <span className="dash-stat-value">{stats?.pendingOffers || 0}</span>
             <span className="dash-stat-label">Pending Offers</span>
           </div>
         </div>
-        <div className="dash-stat-card">
+        <div 
+          className="dash-stat-card stat-clickable"
+          onClick={() => setActiveStatModal('month_sales')}
+          title="Click to view sales and delivered crops this month"
+        >
+          <span className="card-click-hint">View details ↗</span>
           <div className="dash-stat-icon icon-gradient-blue">💳</div>
           <div className="dash-stat-info">
             <span className="dash-stat-value">₹{((stats?.monthSales || 0) / 1000).toFixed(0)}K</span>
             <span className="dash-stat-label">This Month Sales</span>
           </div>
         </div>
-        <div className="dash-stat-card">
+        <div 
+          className="dash-stat-card stat-clickable"
+          onClick={() => setActiveStatModal('average_rating')}
+          title="Click to view your ratings & customer reviews"
+        >
+          <span className="card-click-hint">View details ↗</span>
           <div className="dash-stat-icon icon-gradient-red">⭐</div>
           <div className="dash-stat-info">
             <span className="dash-stat-value">{stats?.avgRating || '0.0'}</span>
@@ -199,21 +237,36 @@ export default function FarmerDashboard() {
 
       {/* Quick Stats Section */}
       <div className="quick-stats-container">
-        <div className="quick-stat-item">
+        <div 
+          className="quick-stat-item stat-clickable"
+          onClick={() => setActiveStatModal('total_crops_sold')}
+          title="Click to view all crops sold and their income breakdown"
+        >
+          <span className="card-click-hint">View details ↗</span>
           <div className="qs-icon">📦</div>
           <div className="qs-info">
-            <span className="qs-label">Total Crops Sold</span>
-            <span className="qs-value">{stats?.soldListings || 0}</span>
+            <span className="qs-label">Total Types of Crops Sold</span>
+            <span className="qs-value">{stats?.distinctCropsSold || Object.keys(analyticsData?.details?.soldCrops?.groupedByCrop || {}).length || stats?.soldListings || 0}</span>
           </div>
         </div>
-        <div className="quick-stat-item">
+        <div 
+          className="quick-stat-item stat-clickable"
+          onClick={() => setActiveStatModal('total_earnings')}
+          title="Click to view lifetime earnings and financial analytics"
+        >
+          <span className="card-click-hint">View details ↗</span>
           <div className="qs-icon">📈</div>
           <div className="qs-info">
             <span className="qs-label">Total Earnings</span>
             <span className="qs-value highlight">₹{(stats?.totalRevenue || 0).toLocaleString('en-IN')}</span>
           </div>
         </div>
-        <div className="quick-stat-item">
+        <div 
+          className="quick-stat-item stat-clickable"
+          onClick={() => setActiveStatModal('success_rate')}
+          title="Click to view marketplace conversion and success rate calculation"
+        >
+          <span className="card-click-hint">View details ↗</span>
           <div className="qs-icon">🎯</div>
           <div className="qs-info">
             <span className="qs-label">Success Rate</span>
@@ -279,7 +332,7 @@ export default function FarmerDashboard() {
                         </button>
                         {insight.isUp && (
                           <Link to="/farmer/create-listing" className="btn btn-sm btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '6px', boxShadow: '0 2px 4px rgba(34,197,94,0.3)' }}>
-                            ➕ Create Listing
+                            ➕ Add Crop
                           </Link>
                         )}
                       </div>
@@ -323,14 +376,41 @@ export default function FarmerDashboard() {
 
           {/* Buyer Demand Alert */}
           {insights?.demandAlert && (
-            <div className="card" style={{ padding: 'var(--space-4)', border: '1px solid var(--border-color)', borderLeft: '4px solid var(--orange-500)', transition: 'transform 0.2s, box-shadow 0.2s', background: '#fffcf9' }} onMouseOver={(e) => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = 'var(--shadow-md)'; }} onMouseOut={(e) => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = 'var(--shadow-sm)'; }}>
-              <div style={{ display: 'flex', gap: '12px' }}>
+            <div 
+              className="card" 
+              style={{ 
+                padding: 'var(--space-4)', 
+                border: '1px solid var(--border-color)', 
+                borderLeft: '4px solid var(--orange-500)', 
+                transition: 'transform 0.2s, box-shadow 0.2s', 
+                background: '#fffcf9',
+                cursor: 'pointer'
+              }} 
+              onClick={() => {
+                if (insights?.demandAlert?.link) {
+                  navigate(insights.demandAlert.link);
+                } else {
+                  navigate('/farmer/my-listings');
+                }
+              }}
+              onMouseOver={(e) => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = 'var(--shadow-md)'; }} 
+              onMouseOut={(e) => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = 'var(--shadow-sm)'; }}
+            >
+              <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
                 <div style={{ background: 'var(--orange-50)', padding: '8px', borderRadius: '50%', color: 'var(--orange-600)', fontSize: '1.2rem', width: '36px', height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>🔥</div>
-                <div>
-                  <h4 style={{ margin: '0 0 4px 0', fontSize: '1rem', color: 'var(--orange-800)' }}>Buyer Demand Alert</h4>
-                  <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+                <div style={{ flex: 1 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                    <h4 style={{ margin: 0, fontSize: '1rem', color: 'var(--orange-800)', fontWeight: '700' }}>
+                      {insights.demandAlert.title || 'Buyer Demand Alert'}
+                    </h4>
+                  </div>
+                  <p style={{ margin: '0 0 6px 0', fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: '1.4' }}>
                     {insights.demandAlert.message}
                   </p>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#c2410c', fontWeight: '700', fontSize: '0.85rem' }}>
+                    <span>{insights.demandAlert.actionText || 'View Details'}</span>
+                    <span>&rarr;</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -356,17 +436,41 @@ export default function FarmerDashboard() {
 
           {/* Planting Advisory (Replaced Weather Widget) */}
           {insights?.plantingAdvisory && (
-            <div className="card" style={{ padding: 'var(--space-4)', border: '1px solid var(--border-color)', borderLeft: '4px solid var(--green-500)', transition: 'transform 0.2s, box-shadow 0.2s', background: '#f6fdf7' }} onMouseOver={(e) => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = 'var(--shadow-md)'; }} onMouseOut={(e) => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = 'var(--shadow-sm)'; }}>
-              <div style={{ display: 'flex', gap: '12px' }}>
+            <div 
+              className="card" 
+              style={{ 
+                padding: 'var(--space-4)', 
+                border: '1px solid var(--border-color)', 
+                borderLeft: '4px solid var(--green-500)', 
+                transition: 'transform 0.2s, box-shadow 0.2s', 
+                background: '#f6fdf7',
+                cursor: 'pointer'
+              }} 
+              onClick={() => {
+                handleAskAI(
+                  insights.plantingAdvisory.topic || 'Rabi crop planning and seed selection', 
+                  user?.district || user?.state || 'my district'
+                );
+              }}
+              onMouseOver={(e) => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = 'var(--shadow-md)'; }} 
+              onMouseOut={(e) => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = 'var(--shadow-sm)'; }}
+            >
+              <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
                 <div style={{ background: 'var(--green-50)', padding: '8px', borderRadius: '50%', color: 'var(--green-600)', fontSize: '1.2rem', width: '36px', height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>🌱</div>
-                <div>
-                  <h4 style={{ margin: '0 0 6px 0', fontSize: '1rem', color: 'var(--green-800)' }}>{insights.plantingAdvisory.season}</h4>
+                <div style={{ flex: 1 }}>
+                  <h4 style={{ margin: '0 0 4px 0', fontSize: '1rem', color: 'var(--green-800)', fontWeight: '700' }}>
+                    {insights.plantingAdvisory.season}
+                  </h4>
                   <p style={{ margin: '0 0 4px 0', fontSize: '0.95rem', fontWeight: '600', color: 'var(--text-primary)' }}>
                     {insights.plantingAdvisory.suggestion}
                   </p>
-                  <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                  <p style={{ margin: '0 0 6px 0', fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: '1.4' }}>
                     {insights.plantingAdvisory.message}
                   </p>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--green-700)', fontWeight: '700', fontSize: '0.85rem' }}>
+                    <span>{insights.plantingAdvisory.actionText || 'Ask AI for Advice'}</span>
+                    <span>&rarr;</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -484,6 +588,7 @@ export default function FarmerDashboard() {
                 placeholder="e.g. Turmeric"
                 value={watchlistInput}
                 onChange={(e) => setWatchlistInput(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') handleToggleWatchlist(watchlistInput); }}
                 style={{ marginBottom: '16px' }}
                 autoFocus
               />
@@ -518,6 +623,15 @@ export default function FarmerDashboard() {
           </div>
         </div>
       )}
+
+      {/* Interactive Stat Detail Modal for all 7 Stat Cards */}
+      <FarmerStatDetailModal
+        isOpen={!!activeStatModal}
+        type={activeStatModal}
+        data={analyticsData?.details}
+        summary={stats}
+        onClose={() => setActiveStatModal(null)}
+      />
     </div>
   );
 }

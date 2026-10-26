@@ -183,9 +183,6 @@
 }
 
 .pricing-helper {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
   padding: var(--space-4);
   background: var(--green-50);
   border: 1px solid var(--green-100);
@@ -196,6 +193,85 @@
 .pricing-helper-icon {
   font-size: 1.5rem;
   flex-shrink: 0;
+}
+
+/* Pricing Helper Cards */
+.pricing-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  width: 100%;
+  margin-top: 10px;
+}
+
+.pricing-metric-card {
+  padding: 12px 14px;
+  border-radius: var(--radius-md, 8px);
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.pricing-metric-card.recommended {
+  border-color: #86efac;
+  background: #f0fdf4;
+}
+
+.pricing-metric-card.mandi {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+}
+
+.pricing-metric-card.msp {
+  border-color: #fed7aa;
+  background: #fff7ed;
+}
+
+.pricing-metric-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pricing-metric-card.recommended .pricing-metric-title {
+  color: #15803d;
+}
+
+.pricing-metric-card.mandi .pricing-metric-title {
+  color: #1d4ed8;
+}
+
+.pricing-metric-card.msp .pricing-metric-title {
+  color: #c2410c;
+}
+
+.pricing-metric-value {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #1e293b;
+  line-height: 1.2;
+}
+
+.pricing-metric-subtext {
+  font-size: 0.74rem;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.pricing-explanation-note {
+  margin-top: 10px;
+  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.85);
+  border-radius: 8px;
+  font-size: 0.8rem;
+  color: #334155;
+  line-height: 1.5;
+  border-left: 3px solid #16a34a;
 }
 
 /* Map placeholder */

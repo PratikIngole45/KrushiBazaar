@@ -9,6 +9,7 @@ import './CreateListing.css';
 
 export default function CreateListing() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [step, setStep] = useState(1);
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
@@ -18,12 +19,31 @@ export default function CreateListing() {
     cropCategory: '', cropName: '', cropVariety: '', description: '',
     quantity: '', unit: 'Quintal', harvestDate: '',
     qualityGrade: 'A', isOrganic: false, moisturePercentage: 12,
-    expectedPrice: '', minimumPrice: '',
-    state: 'Maharashtra', district: '', taluka: '', village: '', address: '',
-    contactNumber: '', whatsappNumber: '',
+    askingPrice: '', expectedPrice: '', minimumPrice: '',
+    state: user?.state || 'Maharashtra', 
+    district: user?.district || '', 
+    taluka: user?.taluka || '', 
+    village: user?.village || '', 
+    address: '',
+    contactNumber: user?.mobileNumber || '', 
+    whatsappNumber: user?.mobileNumber || '',
     otherCropCategory: '', otherCropName: '',
     otherState: '', otherDistrict: '', otherTaluka: ''
   });
+
+  useEffect(() => {
+    if (user) {
+      setForm(prev => ({
+        ...prev,
+        state: prev.state || user.state || 'Maharashtra',
+        district: prev.district || user.district || '',
+        taluka: prev.taluka || user.taluka || '',
+        village: prev.village || user.village || '',
+        contactNumber: prev.contactNumber || user.mobileNumber || '',
+        whatsappNumber: prev.whatsappNumber || user.mobileNumber || ''
+      }));
+    }
+  }, [user]);
 
   const [mapCoords, setMapCoords] = useState(null);
   const [locating, setLocating] = useState(false);
@@ -96,12 +116,11 @@ export default function CreateListing() {
       if (images.length === 0) newErrors.images = 'At least 1 crop photo is required';
     } else if (step === 2) {
       if (!form.qualityGrade) newErrors.qualityGrade = 'Quality grade is required';
-      if (!form.expectedPrice) newErrors.expectedPrice = 'Expected price is required';
-      else if (Number(form.expectedPrice) <= 0) newErrors.expectedPrice = 'Must be > 0';
-      if (!form.minimumPrice) newErrors.minimumPrice = 'Minimum price is required';
-      else if (Number(form.minimumPrice) <= 0) newErrors.minimumPrice = 'Must be > 0';
-      else if (priceRecommendation && Number(form.minimumPrice) < priceRecommendation.minPrice) {
-        newErrors.minimumPrice = `Cannot be lower than the Government MSP of ₹${Math.floor(priceRecommendation.minPrice)}`;
+      const priceVal = form.askingPrice || form.expectedPrice;
+      if (!priceVal) newErrors.askingPrice = 'Asking price is required';
+      else if (Number(priceVal) <= 0) newErrors.askingPrice = 'Must be > 0';
+      else if (priceRecommendation && Number(priceVal) < priceRecommendation.minPrice) {
+        newErrors.askingPrice = `Cannot be lower than the Government MSP of ₹${Math.floor(priceRecommendation.minPrice)}`;
       }
     } else if (step === 3) {
       if (!form.state) newErrors.state = 'State is required';
@@ -130,13 +149,22 @@ export default function CreateListing() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (step === 2 && form.cropName) {
+    const selectedCrop = form.cropCategory === 'Other' ? form.otherCropName : form.cropName;
+    if (step === 2 && selectedCrop) {
       const fetchRecommendation = async () => {
         setLoadingRecommendation(true);
         try {
           const token = JSON.parse(localStorage.getItem('krushibazaar_user'))?.token;
           const { data } = await axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/insights/price-recommendation`, {
-            params: { cropName: form.cropName, district: form.district, state: form.state },
+            params: {
+              cropName: selectedCrop,
+              cropCategory: form.cropCategory === 'Other' ? form.otherCropCategory : form.cropCategory,
+              district: form.district || user?.district || '',
+              state: form.state || user?.state || 'Maharashtra',
+              qualityGrade: form.qualityGrade,
+              isOrganic: form.isOrganic,
+              moisturePercentage: form.moisturePercentage
+            },
             headers: { Authorization: `Bearer ${token}` }
           });
           setPriceRecommendation(data);
@@ -148,7 +176,19 @@ export default function CreateListing() {
       };
       fetchRecommendation();
     }
-  }, [step, form.cropName, form.district, form.state]);
+  }, [
+    step, 
+    form.cropName, 
+    form.otherCropName, 
+    form.cropCategory, 
+    form.otherCropCategory, 
+    form.district, 
+    form.state, 
+    form.qualityGrade, 
+    form.isOrganic, 
+    form.moisturePercentage, 
+    user
+  ]);
 
   const handleGetLocation = () => {
     if (!navigator.geolocation) {
@@ -306,8 +346,12 @@ export default function CreateListing() {
     setLoading(true);
     setSubmitError('');
     try {
+      const askingPriceNum = Number(form.askingPrice || form.expectedPrice);
       await axios.post(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/listings`, {
         ...form,
+        askingPrice: askingPriceNum,
+        expectedPrice: askingPriceNum,
+        minimumPrice: askingPriceNum,
         cropCategory: form.cropCategory === 'Other' ? form.otherCropCategory.trim() : form.cropCategory,
         cropName: (form.cropCategory === 'Other' || form.cropName === 'Other') ? form.otherCropName.trim() : form.cropName,
         state: form.state === 'Other' ? form.otherState.trim() : form.state,
@@ -489,35 +533,126 @@ export default function CreateListing() {
             </div>
             <div className="pricing-section">
               {loadingRecommendation ? (
-                <div className="pricing-helper">
+                <div className="pricing-helper" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <div className="spinner" style={{ width: 20, height: 20 }}></div>
-                  <div style={{ marginLeft: 12 }}>Calculating AI Price Recommendation...</div>
+                  <div>Calculating AI Price Recommendation for {form.cropName || 'crop'}...</div>
                 </div>
-              ) : priceRecommendation ? (
-                <div className="pricing-helper">
-                  <div className="pricing-helper-icon">🤖</div>
-                  <div>
-                    <strong>AI Suggestion:</strong> {priceRecommendation.message} Recommended price for {form.cropName} is <strong className="price-up">₹{priceRecommendation.minRange} — ₹{priceRecommendation.maxRange}/{form.unit}</strong>
+              ) : priceRecommendation && priceRecommendation.recommendedPrice > 0 ? (
+                <div className="pricing-helper" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', width: '100%' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <div className="pricing-helper-icon">🤖</div>
+                      <div>
+                        <div style={{ fontWeight: 700, color: '#166534', fontSize: '0.94rem' }}>
+                          AI Price Intelligence
+                        </div>
+                        <div style={{ fontSize: '0.82rem', color: '#374151' }}>
+                          {priceRecommendation.message}
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      style={{ background: '#16a34a', color: '#ffffff', border: 'none', fontWeight: '700', padding: '8px 16px', borderRadius: '8px', cursor: 'pointer', fontSize: '0.84rem', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                      onClick={() => {
+                        const recPrice = priceRecommendation.recommendedPrice;
+                        setForm(prev => ({
+                          ...prev,
+                          askingPrice: recPrice,
+                          expectedPrice: recPrice,
+                          minimumPrice: recPrice
+                        }));
+                        setErrors(prev => {
+                          const newErrs = { ...prev };
+                          delete newErrs.askingPrice;
+                          delete newErrs.expectedPrice;
+                          delete newErrs.minimumPrice;
+                          return newErrs;
+                        });
+                      }}
+                    >
+                      ✨ Auto-Fill Price
+                    </button>
+                  </div>
+
+                  {/* 3 Metric Cards: Recommended Range, Live Mandi Rate, and Govt MSP Safety Net */}
+                  <div className="pricing-cards-grid">
+                    <div className="pricing-metric-card recommended">
+                      <div className="pricing-metric-title">
+                        <span>🎯 Recommended Selling Range</span>
+                      </div>
+                      <div className="pricing-metric-value" style={{ color: '#15803d' }}>
+                        ₹{priceRecommendation.minRange?.toLocaleString('en-IN')} — ₹{priceRecommendation.maxRange?.toLocaleString('en-IN')}
+                        <span style={{ fontSize: '0.78rem', fontWeight: 500, color: '#4b5563', marginLeft: '4px' }}>/ {form.unit}</span>
+                      </div>
+                      <div className="pricing-metric-subtext">
+                        Grade {form.qualityGrade || 'A'} • Optimal selling window
+                      </div>
+                    </div>
+
+                    <div className="pricing-metric-card mandi">
+                      <div className="pricing-metric-title">
+                        <span>📊 {priceRecommendation.mandiLocation || 'APMC Mandi'} Rate</span>
+                      </div>
+                      <div className="pricing-metric-value" style={{ color: '#1d4ed8' }}>
+                        ₹{(priceRecommendation.currentMandiPrice || priceRecommendation.basePrice)?.toLocaleString('en-IN')}
+                        <span style={{ fontSize: '0.78rem', fontWeight: 500, color: '#4b5563', marginLeft: '4px' }}>/ {form.unit}</span>
+                      </div>
+                      <div className="pricing-metric-subtext">
+                        Live APMC auction trading average
+                      </div>
+                    </div>
+
+                    <div className="pricing-metric-card msp">
+                      <div className="pricing-metric-title">
+                        <span>🏛️ Govt. MSP (Floor Safety Net)</span>
+                      </div>
+                      <div className="pricing-metric-value" style={{ color: '#c2410c' }}>
+                        ₹{priceRecommendation.minPrice?.toLocaleString('en-IN')}
+                        <span style={{ fontSize: '0.78rem', fontWeight: 500, color: '#4b5563', marginLeft: '4px' }}>/ {form.unit}</span>
+                      </div>
+                      <div className="pricing-metric-subtext">
+                        Statutory Minimum Support Price floor
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="pricing-explanation-note">
+                    <strong>💡 Pricing Insight:</strong> The <strong>Govt. MSP (₹{priceRecommendation.minPrice?.toLocaleString('en-IN')})</strong> is the official statutory safety net set by the Central Government below which produce shouldn't sell. The <strong>APMC Mandi Rate (₹{(priceRecommendation.currentMandiPrice || priceRecommendation.basePrice)?.toLocaleString('en-IN')})</strong> is today's open market auction rate in {priceRecommendation.mandiLocation || 'the local market'}. Our AI recommends <strong>₹{priceRecommendation.minRange?.toLocaleString('en-IN')} — ₹{priceRecommendation.maxRange?.toLocaleString('en-IN')}</strong> to maximize your earnings for Grade {form.qualityGrade || 'A'} quality.
                   </div>
                 </div>
               ) : null}
               <div className="form-row">
-                <div className="form-group">
-                  <label className="form-label">Expected Price (₹ per {form.unit}) *</label>
+                <div className="form-group" style={{ maxWidth: '500px' }}>
+                  <label className="form-label" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                    <span>Farmer's Asking Price (₹ per {form.unit}) *</span>
+                    {priceRecommendation && priceRecommendation.minPrice > 0 && (
+                      <span style={{ fontSize: '0.78rem', color: '#15803d', fontWeight: 'normal' }}>
+                        Govt. MSP Floor: ₹{priceRecommendation.minPrice?.toLocaleString('en-IN')}
+                      </span>
+                    )}
+                  </label>
                   <div className="input-with-prefix">
                     <span className="input-prefix">₹</span>
-                    <input type="number" name="expectedPrice" className="form-input" placeholder="e.g., 5400" value={form.expectedPrice} onChange={handleChange} min="0" />
+                    <input 
+                      type="number" 
+                      name="askingPrice" 
+                      className="form-input" 
+                      placeholder="e.g., 5400" 
+                      value={form.askingPrice || form.expectedPrice || ''} 
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setForm(prev => ({ ...prev, askingPrice: val, expectedPrice: val, minimumPrice: val }));
+                        if (errors.askingPrice) setErrors(prev => { const n = { ...prev }; delete n.askingPrice; return n; });
+                      }} 
+                      min="0" 
+                    />
                   </div>
-                  {errors.expectedPrice && <div className="error-text">{errors.expectedPrice}</div>}
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Minimum Acceptable Price (₹ per {form.unit}) *</label>
-                  <div className="input-with-prefix">
-                    <span className="input-prefix">₹</span>
-                    <input type="number" name="minimumPrice" className="form-input" placeholder="e.g., 5200" value={form.minimumPrice} onChange={handleChange} min="0" />
-                  </div>
-                  <span className="form-hint">Lowest price you're willing to accept</span>
-                  {errors.minimumPrice && <div className="error-text">{errors.minimumPrice}</div>}
+                  <span className="form-hint">
+                    Enter the single price you require for your crop. This will serve as your asking price and reference point for evaluating society offers.
+                  </span>
+                  {errors.askingPrice && <div className="error-text">{errors.askingPrice}</div>}
                 </div>
               </div>
             </div>
@@ -645,8 +780,7 @@ export default function CreateListing() {
               </div>
               <div className="review-section">
                 <h4>Pricing</h4>
-                <div className="review-item"><span>Expected Price:</span> <strong className="price-tag">₹{form.expectedPrice || '—'}/{form.unit}</strong></div>
-                <div className="review-item"><span>Min Price:</span> <strong>₹{form.minimumPrice || '—'}/{form.unit}</strong></div>
+                <div className="review-item"><span>Farmer's Asking Price:</span> <strong className="price-tag">₹{(form.askingPrice || form.expectedPrice) || '—'}/{form.unit}</strong></div>
               </div>
               <div className="review-section">
                 <h4>Location</h4>

@@ -4,6 +4,7 @@ import {
   getListings,
   getFarmerListings,
   getListingById,
+  updateListing,
   deleteListing,
   getProcurementQueue,
   sendProcurementRequest,
@@ -46,6 +47,7 @@ router.put('/:id/publish', protect, authorizeRoles('society'), validateMongoId, 
 // Specific routes
 router.route('/:id')
   .get(validateMongoId, getListingById)
+  .put(protect, authorizeRoles('farmer'), validateMongoId, updateListing)
   .delete(protect, authorizeRoles('farmer'), validateMongoId, deleteListing);
 
 export default router;

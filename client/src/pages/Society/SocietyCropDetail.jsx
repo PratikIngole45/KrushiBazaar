@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { cropCategories } from '../../data/mockData';
 import CropDetailMap from '../../components/buyer/CropDetailMap';
 import ReviewList from '../../components/shared/ReviewList';
+import RateFarmerModal from '../../components/shared/RateFarmerModal';
 import { useAuth } from '../../context/AuthContext';
 import '../../pages/Buyer/CropDetail.css';
 
@@ -20,6 +22,24 @@ export default function SocietyCropDetail() {
   const [appointmentTime, setAppointmentTime] = useState('');
   const [slotData, setSlotData] = useState([]);
   const [toast, setToast] = useState(null);
+  const [showRateModal, setShowRateModal] = useState(false);
+  const [reviewsKey, setReviewsKey] = useState(0);
+
+  // Body scroll lock and Escape key listener when modal is open
+  useEffect(() => {
+    if (showProcureModal) {
+      const originalOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      const handleKeyDown = (e) => {
+        if (e.key === 'Escape') setShowProcureModal(false);
+      };
+      window.addEventListener('keydown', handleKeyDown);
+      return () => {
+        document.body.style.overflow = originalOverflow;
+        window.removeEventListener('keydown', handleKeyDown);
+      };
+    }
+  }, [showProcureModal]);
   const navigate = useNavigate();
 
   const showToast = (message, type = 'success') => {
@@ -67,7 +87,9 @@ export default function SocietyCropDetail() {
     try {
       await axios.put(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/listings/${id}/society-request`, {
         appointmentDate,
-        appointmentTime
+        appointmentTime,
+        receptionLocation: user?.businessAddress || '',
+        contactPhone: user?.mobileNumber || ''
       }, {
         headers: { Authorization: `Bearer ${user.token}` }
       });
@@ -126,13 +148,33 @@ export default function SocietyCropDetail() {
     listing.pickupLocation?.state
   ].filter(Boolean).join(', ');
 
-  const farmerName = listing.farmerId?.fullName || 'Farmer';
-  const farmerRating = listing.farmerId?.rating?.average || 4.5;
-  const farmerReviews = listing.farmerId?.rating?.count || 12;
+  const farmerName = listing.farmerId?.fullName || listing.userId?.name || 'Farmer';
+  const farmerRating = listing.farmerId?.rating?.average || 0;
+  const farmerReviews = listing.farmerId?.rating?.count || 0;
   const isVerified = listing.farmerId?.isVerified;
 
   // Use actual coordinates if available, otherwise fallback to Amravati center [lng, lat]
   const coordinates = listing.pickupLocation?.coordinates?.coordinates || [77.7523, 20.9320];
+
+  const handleReviewSubmitted = (newReview) => {
+    setReviewsKey(prev => prev + 1);
+    if (listing?.farmerId && typeof listing.farmerId === 'object') {
+      const currentAvg = listing.farmerId.rating?.average || 0;
+      const currentCount = listing.farmerId.rating?.count || 0;
+      const newCount = currentCount + 1;
+      const newAvg = Number(((currentAvg * currentCount + (newReview?.rating || 5)) / newCount).toFixed(1));
+      setListing(prev => ({
+        ...prev,
+        farmerId: {
+          ...prev.farmerId,
+          rating: {
+            average: newAvg,
+            count: newCount
+          }
+        }
+      }));
+    }
+  };
 
   return (
     <div className="crop-detail-page animate-fade-in" style={{ padding: '20px' }}>
@@ -214,30 +256,78 @@ export default function SocietyCropDetail() {
           </div>
 
           {/* Farmer Card */}
-          <div className="farmer-card card">
-            <h3>👨‍🌾 Farmer Details</h3>
+          <div className="farmer-card card" style={{ marginBottom: '20px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
+              <h3 style={{ margin: 0 }}>🧑‍🌾 Farmer Details</h3>
+              <span className="badge badge-green">Origin Source</span>
+            </div>
             <div className="farmer-card-info">
               <div className="avatar-placeholder avatar-lg" style={{ background: '#e8f5e9', color: '#2e7d32', fontSize: '1.5rem' }}>
                 {farmerName[0]}
               </div>
-              <div>
-                <div className="farmer-card-name">
-                  {farmerName}
-                  {isVerified && <span className="verified-tick" style={{ marginLeft: '6px' }}>✓</span>}
+              <div style={{ flex: 1 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
+                  <div className="farmer-card-name">
+                    {farmerName}
+                    {isVerified && <span className="verified-tick" style={{ marginLeft: '6px' }}>✓</span>}
+                  </div>
+                  <button 
+                    type="button" 
+                    className="btn btn-outline btn-sm" 
+                    style={{ fontSize: '0.75rem', padding: '3px 10px', borderRadius: '14px', borderColor: '#f59e0b', color: '#b45309', fontWeight: 600 }}
+                    onClick={() => setShowRateModal(true)}
+                  >
+                    ⭐ Rate Farmer
+                  </button>
                 </div>
-                <div className="farmer-card-rating">
-                  ⭐ {farmerRating} ({farmerReviews} reviews)
-                </div>
-                <div className="farmer-card-location">
-                  📍 {listing.pickupLocation?.village || listing.pickupLocation?.taluka}, {listing.pickupLocation?.district}
-                </div>
-                <div style={{ marginTop: '10px', display: 'flex', gap: '10px' }}>
-                  <a href={`tel:+91${listing.contactNumber}`} className="btn btn-outline btn-sm">📞 {listing.contactNumber}</a>
-                  {listing.whatsappNumber && (
-                    <a href={`https://wa.me/91${listing.whatsappNumber}`} target="_blank" rel="noreferrer" className="btn btn-outline btn-sm" style={{ color: '#25d366', borderColor: '#25d366' }}>💬 WhatsApp</a>
+                <div className="farmer-card-rating" style={{ marginTop: '4px' }}>
+                  {farmerReviews > 0 ? (
+                    <span style={{ color: '#b45309', fontWeight: 600 }}>⭐ {farmerRating} ({farmerReviews} {farmerReviews === 1 ? 'review' : 'reviews'})</span>
+                  ) : (
+                    <span style={{ color: '#666', fontSize: '0.85rem' }}>No reviews yet • <a href="#rate" onClick={(e) => { e.preventDefault(); setShowRateModal(true); }} style={{ color: 'var(--primary)', fontWeight: 600 }}>Rate this Farmer</a></span>
                   )}
                 </div>
+                <div className="farmer-card-location" style={{ fontSize: '0.82rem', color: '#475569', marginTop: '4px' }}>
+                  📍 {listing.pickupLocation?.village || listing.pickupLocation?.taluka || 'Barshitakli'}, {listing.pickupLocation?.district || 'Akola'}, {listing.pickupLocation?.state || 'Maharashtra'}
+                </div>
+
+                {/* Privacy-Protected Contact Strip */}
+                <div style={{ marginTop: '10px', background: '#f8fafc', padding: '8px 10px', borderRadius: '8px', border: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                  <div style={{ fontSize: '0.78rem', color: '#64748b' }}>
+                    <span>🔒 Phone: </span>
+                    <strong style={{ color: '#334155' }}>
+                      {listing.contactNumber ? `+91 ${listing.contactNumber.slice(0, 3)}••••${listing.contactNumber.slice(-3)}` : '+91 878••••0380'}
+                    </strong>
+                    <span style={{ fontSize: '0.7rem', color: '#16a34a', marginLeft: '6px' }}>(Privacy Protected)</span>
+                  </div>
+                  <button 
+                    type="button"
+                    onClick={handleStartChat} 
+                    className="btn btn-outline btn-sm" 
+                    style={{ fontSize: '0.75rem', padding: '3px 10px', borderRadius: '6px', color: 'var(--primary)', borderColor: 'var(--primary)' }}
+                  >
+                    💬 Chat with Farmer
+                  </button>
+                </div>
               </div>
+            </div>
+
+            <div style={{ marginTop: 'var(--space-6)', borderTop: '1px solid var(--border-color)', paddingTop: 'var(--space-4)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-3)' }}>
+                <h4 style={{ margin: 0 }}>Recent Reviews</h4>
+                <button 
+                  type="button" 
+                  onClick={() => setShowRateModal(true)} 
+                  style={{ background: 'none', border: 'none', color: 'var(--primary)', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600 }}
+                >
+                  + Add Review
+                </button>
+              </div>
+              {listing.farmerId?.userId || listing.userId ? (
+                <ReviewList key={reviewsKey} userId={listing.farmerId?.userId || listing.userId} />
+              ) : (
+                <p style={{ color: 'var(--text-secondary)' }}>Review data unavailable.</p>
+              )}
             </div>
           </div>
 
@@ -289,23 +379,105 @@ export default function SocietyCropDetail() {
       )}
 
       {/* Receive Crop Confirmation Modal */}
-      {showProcureModal && (
-        <div className="modal-overlay" onClick={() => setShowProcureModal(false)}>
-          <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: '480px', padding: '32px', borderRadius: '16px', textAlign: 'center', animation: 'fadeInUp 0.3s ease' }}>
-            <div style={{ fontSize: '3rem', marginBottom: '16px' }}>🚜</div>
-            <h3 style={{ margin: '0 0 8px 0', fontSize: '1.25rem', color: 'var(--text-primary)' }}>Request Crop for Processing</h3>
-            <p style={{ margin: '0 0 16px 0', color: 'var(--text-secondary)', fontSize: '0.95rem', lineHeight: '1.6' }}>
+      {showProcureModal && createPortal(
+        <div 
+          className="universal-modal-overlay" 
+          onClick={() => setShowProcureModal(false)}
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            width: '100vw',
+            height: '100vh',
+            background: 'rgba(15, 23, 42, 0.72)',
+            backdropFilter: 'blur(8px)',
+            WebkitBackdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 999999,
+            padding: '20px',
+            overflowY: 'auto',
+            boxSizing: 'border-box'
+          }}
+        >
+          <div 
+            className="universal-modal-content" 
+            onClick={e => e.stopPropagation()} 
+            style={{ 
+              maxWidth: '520px', 
+              width: '100%', 
+              maxHeight: '90vh', 
+              overflowY: 'auto', 
+              padding: '28px 24px', 
+              borderRadius: '20px', 
+              textAlign: 'center', 
+              background: '#ffffff',
+              boxShadow: '0 25px 60px -15px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(226, 232, 240, 0.8)',
+              position: 'relative',
+              boxSizing: 'border-box'
+            }}
+          >
+            {/* Top Close Button */}
+            <button 
+              type="button" 
+              onClick={() => setShowProcureModal(false)}
+              style={{ 
+                position: 'absolute',
+                top: '16px',
+                right: '16px',
+                background: '#f1f5f9', 
+                border: 'none', 
+                width: '34px', 
+                height: '34px', 
+                borderRadius: '50%', 
+                fontSize: '1.3rem', 
+                cursor: 'pointer', 
+                color: '#64748b', 
+                display: 'flex', 
+                alignItems: 'center', 
+                justifyContent: 'center',
+                lineHeight: 1,
+                transition: 'background 0.15s ease',
+                zIndex: 10
+              }}
+              onMouseEnter={e => e.currentTarget.style.background = '#e2e8f0'}
+              onMouseLeave={e => e.currentTarget.style.background = '#f1f5f9'}
+            >
+              ×
+            </button>
+
+            <div style={{ fontSize: '2.5rem', marginBottom: '12px' }}>🚜</div>
+            <h3 style={{ margin: '0 0 8px 0', fontSize: '1.25rem', color: 'var(--text-primary)', fontWeight: 700 }}>Request Crop for Processing</h3>
+            <p style={{ margin: '0 0 16px 0', color: 'var(--text-secondary)', fontSize: '0.92rem', lineHeight: '1.55' }}>
               You are requesting <strong>{listing.cropName}</strong> from <strong>{listing.farmerId?.fullName}</strong> to be delivered to the society for inspection, grading &amp; pricing.
             </p>
-            <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '10px', padding: '12px 16px', marginBottom: '20px', textAlign: 'left', fontSize: '0.85rem', color: '#92400e', lineHeight: '1.5' }}>
+            <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '10px', padding: '12px 14px', marginBottom: '16px', textAlign: 'left', fontSize: '0.84rem', color: '#92400e', lineHeight: '1.5' }}>
               <strong>⚠️ Note:</strong> The farmer's expected price is <strong>₹{listing.expectedPrice?.toLocaleString('en-IN')}/{listing.unit}</strong>. The final price will be determined after quality inspection and grading at the society — it may increase or decrease based on quality.
+            </div>
+
+            <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '12px 14px', marginBottom: '18px', textAlign: 'left', fontSize: '0.84rem' }}>
+              <div style={{ fontWeight: 700, color: '#334155', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
+                <span>🏛️</span> Receiving Society Center:
+              </div>
+              <div style={{ color: '#0f172a', fontWeight: 700, fontSize: '0.95rem' }}>
+                {user?.companyName || user?.name || 'Cooperative Society'}
+              </div>
+              <div style={{ color: '#475569', fontSize: '0.82rem', marginTop: '2px' }}>
+                📍 {[user?.businessAddress, user?.taluka, user?.district, user?.state].filter(Boolean).join(', ') || 'APMC Reception Center'}
+              </div>
+              <div style={{ color: '#475569', fontSize: '0.82rem', marginTop: '4px' }}>
+                📞 Helpline / QC Desk: <strong>+91 {user?.mobileNumber || '8788880380'}</strong>
+              </div>
             </div>
             
             <div style={{ textAlign: 'left', marginBottom: '20px' }}>
-              <h4 style={{ margin: '0 0 10px 0', fontSize: '0.95rem', color: 'var(--text-primary)' }}>Select Delivery Date & Slot</h4>
-              <p style={{ margin: '0 0 16px 0', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Pick a date to see available warehouse slots. Max 5 farmers per slot.</p>
+              <h4 style={{ margin: '0 0 8px 0', fontSize: '0.95rem', color: 'var(--text-primary)', fontWeight: 700 }}>Select Delivery Date & Slot</h4>
+              <p style={{ margin: '0 0 14px 0', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>Pick a date to see available warehouse slots. Max 5 farmers per slot.</p>
               
-              <div style={{ marginBottom: '16px' }}>
+              <div style={{ marginBottom: '14px' }}>
                 <input 
                   type="date" 
                   value={appointmentDate}
@@ -318,7 +490,7 @@ export default function SocietyCropDetail() {
               </div>
 
               {appointmentDate && (
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                   {[
                     { id: '09:00 AM - 11:00 AM', label: 'Morning', time: '09:00 - 11:00 AM' },
                     { id: '11:00 AM - 01:00 PM', label: 'Midday', time: '11:00 - 01:00 PM' },
@@ -342,7 +514,7 @@ export default function SocietyCropDetail() {
                           background: bg,
                           border: `2px solid ${border}`,
                           borderRadius: '12px',
-                          padding: '12px',
+                          padding: '10px',
                           cursor: isFull ? 'not-allowed' : 'pointer',
                           transition: 'all 0.2s',
                           opacity: isFull ? 0.6 : 1,
@@ -353,18 +525,18 @@ export default function SocietyCropDetail() {
                         }}
                       >
                         {isSelected && <span style={{ position: 'absolute', top: '-8px', right: '-8px', background: '#fff', borderRadius: '50%', padding: '2px', color: 'var(--primary-color)' }}>✅</span>}
-                        <strong style={{ fontSize: '0.9rem', color: color }}>{slot.label}</strong>
-                        <span style={{ fontSize: '0.75rem', color: isSelected ? '#e0f2fe' : '#64748b', marginBottom: '6px' }}>{slot.time}</span>
+                        <strong style={{ fontSize: '0.88rem', color: color }}>{slot.label}</strong>
+                        <span style={{ fontSize: '0.74rem', color: isSelected ? '#e0f2fe' : '#64748b', marginBottom: '6px' }}>{slot.time}</span>
                         
                         {/* Visual Capacity Bar */}
-                        <div style={{ width: '100%', height: '6px', background: isSelected ? 'rgba(255,255,255,0.3)' : '#e2e8f0', borderRadius: '4px', overflow: 'hidden' }}>
+                        <div style={{ width: '100%', height: '5px', background: isSelected ? 'rgba(255,255,255,0.3)' : '#e2e8f0', borderRadius: '4px', overflow: 'hidden' }}>
                           <div style={{ 
                             height: '100%', 
                             width: `${(bookedCount / maxCapacity) * 100}%`, 
                             background: isFull ? '#ef4444' : isSelected ? '#fff' : (bookedCount > 2 ? '#f59e0b' : '#10b981')
                           }}></div>
                         </div>
-                        <span style={{ fontSize: '0.7rem', color: isSelected ? '#e0f2fe' : '#94a3b8', marginTop: '4px' }}>
+                        <span style={{ fontSize: '0.68rem', color: isSelected ? '#e0f2fe' : '#94a3b8', marginTop: '4px' }}>
                           {isFull ? 'Fully Booked' : `${maxCapacity - bookedCount} slots left`}
                         </span>
                       </div>
@@ -373,13 +545,15 @@ export default function SocietyCropDetail() {
                 </div>
               )}
               {!appointmentDate && (
-                <div style={{ textAlign: 'center', padding: '20px', background: '#f8fafc', borderRadius: '10px', border: '1px dashed #cbd5e1', color: '#94a3b8', fontSize: '0.9rem' }}>
+                <div style={{ textAlign: 'center', padding: '16px', background: '#f8fafc', borderRadius: '10px', border: '1px dashed #cbd5e1', color: '#94a3b8', fontSize: '0.85rem' }}>
                   Please select a date above to view available time slots.
                 </div>
               )}
             </div>
-            <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
+            
+            <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', marginTop: '16px', paddingTop: '16px', borderTop: '1px solid #f1f5f9' }}>
               <button
+                type="button"
                 className="btn btn-outline"
                 onClick={() => setShowProcureModal(false)}
                 disabled={procureLoading}
@@ -388,6 +562,7 @@ export default function SocietyCropDetail() {
                 Cancel
               </button>
               <button
+                type="button"
                 className="btn btn-primary"
                 onClick={handleProcure}
                 disabled={procureLoading}
@@ -397,7 +572,8 @@ export default function SocietyCropDetail() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Toast Notification */}
@@ -415,6 +591,15 @@ export default function SocietyCropDetail() {
           {toast.message}
         </div>
       )}
+
+      {/* Rate Farmer Modal */}
+      <RateFarmerModal
+        isOpen={showRateModal}
+        listing={listing}
+        farmerName={farmerName}
+        onClose={() => setShowRateModal(false)}
+        onReviewSubmitted={handleReviewSubmitted}
+      />
     </div>
   );
 }
