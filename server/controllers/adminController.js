@@ -8,24 +8,30 @@ import BuyerProfile from '../models/BuyerProfile.js';
 import Announcement from '../models/Announcement.js';
 import Dispute from '../models/Dispute.js';
 import Scheme from '../models/Scheme.js';
+import SupportTicket from '../models/SupportTicket.js';
 
 // @desc    Get overall system statistics
 // @route   GET /api/admin/stats
 // @access  Private/Admin
 export const getSystemStats = asyncHandler(async (req, res) => {
   const totalFarmers = await User.countDocuments({ role: 'farmer' });
-  const totalBuyers = await User.countDocuments({ role: 'buyer' });
+  // Industry comes under Buyer role as requested
+  const totalBuyers = await User.countDocuments({ role: { $in: ['buyer', 'industry'] } });
   const totalSocieties = await User.countDocuments({ role: 'society' });
-  const totalIndustries = await User.countDocuments({ role: 'industry' });
-  const activeListings = await CropListing.countDocuments({ status: 'active' });
+  const activeListings = await CropListing.countDocuments({ status: { $in: ['listed', 'published', 'active'] } });
   
   // Aggregate total transaction volume
   const volumeResult = await Order.aggregate([
-    { $match: { status: { $in: ['delivered', 'buyer_paid_society', 'completed'] } } },
-    { $group: { _id: null, totalVolume: { $sum: '$totalPrice' } } }
+    { $match: { status: { $in: ['delivered', 'buyer_paid_society', 'completed', 'paid'] } } },
+    { $group: { _id: null, totalVolume: { $sum: '$totalPrice' }, totalOrders: { $sum: 1 } } }
   ]);
   
   const totalVolume = volumeResult.length > 0 ? volumeResult[0].totalVolume : 0;
+  const totalTradedOrders = volumeResult.length > 0 ? volumeResult[0].totalOrders : 0;
+
+  // Pending moderation items for admin
+  const pendingTickets = await SupportTicket.countDocuments({ status: 'Open' });
+  const pendingDisputes = await Dispute.countDocuments({ status: { $in: ['pending', 'investigating'] } });
 
   // Aggregate user growth by month (last 6 months)
   const sixMonthsAgo = new Date();
@@ -43,7 +49,7 @@ export const getSystemStats = asyncHandler(async (req, res) => {
 
   // Aggregate transaction volume by month
   const volumeGrowth = await Order.aggregate([
-    { $match: { status: { $in: ['delivered', 'buyer_paid_society', 'completed'] }, createdAt: { $gte: sixMonthsAgo } } },
+    { $match: { status: { $in: ['delivered', 'buyer_paid_society', 'completed', 'paid'] }, createdAt: { $gte: sixMonthsAgo } } },
     { $group: {
         _id: { $dateToString: { format: "%Y-%m", date: "$createdAt" } },
         volume: { $sum: '$totalPrice' }
@@ -60,20 +66,58 @@ export const getSystemStats = asyncHandler(async (req, res) => {
         count: { $sum: 1 }
     }}
   ]);
-  const cropChart = cropCats.map(c => ({ name: c._id || 'Unknown', value: c.count }));
+  const cropChart = cropCats.map(c => ({ name: c._id || 'General Crops', value: c.count }));
+
+  // Fetch detailed drilldown records for instant UI modal display
+  const usersList = await User.find({ role: { $in: ['farmer', 'buyer', 'industry', 'society'] } })
+    .select('name email phone role district state isActive createdAt')
+    .sort({ createdAt: -1 })
+    .limit(100)
+    .lean();
+
+  const listingsList = await CropListing.find({ status: { $in: ['listed', 'published', 'active'] } })
+    .select('cropName cropCategory cropVariety quantity unit askingPrice expectedPrice qualityGrade isOrganic pickupLocation status createdAt')
+    .populate('userId', 'name phone')
+    .sort({ createdAt: -1 })
+    .limit(100)
+    .lean();
+
+  const ordersList = await Order.find({ status: { $in: ['delivered', 'buyer_paid_society', 'completed', 'paid', 'confirmed', 'shipped', 'society_paid_farmer', 'in_transit', 'placed'] } })
+    .select('orderNumber cropName quantity unit totalPrice status paymentStatus paymentMethod deliveryType createdAt farmerUserId buyerId societyId cropListingId')
+    .populate('farmerUserId', 'name district')
+    .populate('buyerId', 'name district')
+    .populate('societyId', 'name district')
+    .populate('cropListingId', 'cropName')
+    .sort({ createdAt: -1 })
+    .limit(100)
+    .lean();
+
+  const ticketsList = await SupportTicket.find({ status: 'Open' })
+    .populate('user', 'name email role')
+    .sort({ createdAt: -1 })
+    .limit(20)
+    .lean();
 
   res.json({
-    totalUsers: totalFarmers + totalBuyers + totalSocieties + totalIndustries,
+    totalUsers: totalFarmers + totalBuyers + totalSocieties,
     totalFarmers,
     totalBuyers,
     totalSocieties,
-    totalIndustries,
     activeListings,
     totalVolume,
+    totalTradedOrders,
+    pendingTickets,
+    pendingDisputes,
     charts: {
       userGrowth: userGrowthChart,
       volumeGrowth: volumeChart,
       cropCategories: cropChart
+    },
+    drilldown: {
+      users: usersList,
+      listings: listingsList,
+      orders: ordersList,
+      tickets: ticketsList
     }
   });
 });
