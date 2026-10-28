@@ -401,8 +401,14 @@ export default function AIChatbot({ externalPrompt, externalOpenState, onCloseEx
     setIsLoading(true);
 
     try {
-      const userStr = localStorage.getItem('krushibazaar_user');
-      const token = userStr ? JSON.parse(userStr).token : null;
+      const userStr = localStorage.getItem('krushibazaar_user') || localStorage.getItem('userInfo');
+      let token = null;
+      try {
+        if (userStr) {
+          const parsed = JSON.parse(userStr);
+          token = parsed.token || parsed.accessToken || null;
+        }
+      } catch (e) {}
       
       const config = token ? { headers: { Authorization: `Bearer ${token}` } } : {};
       
@@ -413,11 +419,22 @@ export default function AIChatbot({ externalPrompt, externalOpenState, onCloseEx
         language: activeSpeechLang || LANG_MAP[langCode] || 'en-IN'
       }, config);
 
-      setMessages(prev => [...prev, { sender: 'ai', text: data.reply }]);
+      if (data && data.reply) {
+        setMessages(prev => [...prev, { sender: 'ai', text: data.reply }]);
+      } else {
+        throw new Error('Empty reply received');
+      }
     } catch (error) {
-      console.error(error);
-      const errorMsg = error.response?.data?.message || "Sorry, I am having trouble connecting right now.";
-      setMessages(prev => [...prev, { sender: 'ai', text: errorMsg }]);
+      console.error('AI Chat Error:', error);
+      const friendlyFallbacks = {
+        'mr': '🙏 नमस्कार! सध्या AI सर्व्हरशी संपर्क होण्यात अडचण येत आहे. कृपया थोड्या वेळाने पुन्हा विचारा किंवा थेट बाजारभाव टॅब तपासा.',
+        'hi': '🙏 नमस्ते! वर्तमान में AI सेवा से जुड़ने में समस्या आ रही है। कृपया कुछ देर बाद पुनः प्रयास करें या मंडी भाव टैब देखें।',
+        'en': '🙏 Namaste! Having trouble connecting to the AI assistant right now. Please try asking again in a moment, or check the Market Prices tab for live APMC rates.'
+      };
+      const serverMsg = error.response?.data?.reply || error.response?.data?.message;
+      const isGenericInternal = !serverMsg || serverMsg.includes('Something went wrong') || serverMsg.includes('Internal server error');
+      const cleanMsg = isGenericInternal ? (friendlyFallbacks[langCode] || friendlyFallbacks['en']) : serverMsg;
+      setMessages(prev => [...prev, { sender: 'ai', text: cleanMsg }]);
     } finally {
       setIsLoading(false);
     }
