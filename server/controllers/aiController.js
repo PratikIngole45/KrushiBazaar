@@ -254,12 +254,12 @@ const processChat = asyncHandler(async (req, res) => {
 
   const apiKey = process.env.GEMINI_API_KEY || DEFAULT_GEMINI_KEY;
 
-  // 2. Try Gemini API models in order of capability and speed
+  // 2. Try Gemini API models in order of capability and speed (verified working models)
   const candidateModels = [
     'gemini-3.5-flash-lite',
-    'gemini-2.5-flash',
-    'gemini-2.0-flash',
-    'gemini-1.5-flash'
+    'gemini-3.5-flash',
+    'gemini-flash-latest',
+    'gemini-flash-lite-latest'
   ];
 
   let aiReply = null;
@@ -276,8 +276,14 @@ const processChat = asyncHandler(async (req, res) => {
       (history || []).forEach(msg => {
         if (!msg || !msg.text) return;
         const text = String(msg.text).trim();
-        // Skip previous system error messages
-        if (text.includes('Something went wrong') || text.includes('Internal server error')) return;
+        // Skip previous system error messages and generic connection warnings
+        if (
+          text.includes('Something went wrong') ||
+          text.includes('Internal server error') ||
+          text.includes('having trouble connecting') ||
+          text.includes('सध्या AI सर्व्हरशी संपर्क') ||
+          text.includes('वर्तमान में AI सेवा से जुड़ने')
+        ) return;
 
         const role = msg.sender === 'user' ? 'user' : 'model';
         if (role !== lastRole) {
@@ -324,7 +330,15 @@ const processChat = asyncHandler(async (req, res) => {
 
       contents.push({ role: 'user', parts: userParts });
 
-      // Try candidate models sequentially
+      // Helper function to enforce per-model timeout so slow calls never hang the client
+      const withTimeout = (promise, ms = 6000) => {
+        return Promise.race([
+          promise,
+          new Promise((_, reject) => setTimeout(() => reject(new Error(`Timeout after ${ms}ms`)), ms))
+        ]);
+      };
+
+      // Try candidate models sequentially with short timeout
       for (const modelName of candidateModels) {
         try {
           const model = aiClient.getGenerativeModel({
@@ -332,7 +346,7 @@ const processChat = asyncHandler(async (req, res) => {
             systemInstruction
           });
 
-          const result = await model.generateContent({ contents });
+          const result = await withTimeout(model.generateContent({ contents }), 6500);
           const response = await result.response;
           const text = response.text();
           if (text && text.trim()) {
@@ -340,7 +354,7 @@ const processChat = asyncHandler(async (req, res) => {
             break;
           }
         } catch (modelErr) {
-          console.warn(`Model ${modelName} failed:`, modelErr.message);
+          console.warn(`Model ${modelName} failed or timed out:`, modelErr.message);
           // Continue to next candidate model
         }
       }
@@ -359,4 +373,63 @@ const processChat = asyncHandler(async (req, res) => {
   return res.status(200).json({ reply: aiReply });
 });
 
-export { processChat };
+// @desc    Translate chat history when user changes interface language
+// @route   POST /api/ai/translate-history
+// @access  Public / Optional Auth
+const translateHistory = asyncHandler(async (req, res) => {
+  const { messages, targetLang = 'hi' } = req.body;
+  if (!messages || !Array.isArray(messages) || messages.length === 0) {
+    return res.status(200).json({ messages: [] });
+  }
+
+  const langNames = {
+    'mr': 'Marathi', 'hi': 'Hindi', 'ta': 'Tamil', 'te': 'Telugu',
+    'kn': 'Kannada', 'gu': 'Gujarati', 'bn': 'Bengali', 'pa': 'Punjabi',
+    'ml': 'Malayalam', 'en': 'English'
+  };
+  const targetLanguageName = langNames[targetLang] || 'Hindi';
+
+  const apiKey = process.env.GEMINI_API_KEY || DEFAULT_GEMINI_KEY;
+  if (apiKey) {
+    try {
+      const aiClient = new GoogleGenerativeAI(apiKey);
+      const model = aiClient.getGenerativeModel({ model: 'gemini-3.5-flash-lite' });
+
+      const itemsToTranslate = messages.map((m, idx) => ({
+        idx,
+        sender: m.sender,
+        text: m.text
+      }));
+
+      const prompt = `You are a professional agricultural multilingual translator.
+Translate the 'text' of each message into native, natural ${targetLanguageName}.
+Keep numbers, crop names (like Cotton, Soybean, Wheat), prices, and APMC market terms accurate.
+Output ONLY a valid JSON array of objects with the exact schema: [{"idx": number, "sender": string, "text": string}]. Do not add any markdown formatting or commentary.
+Input:
+${JSON.stringify(itemsToTranslate)}`;
+
+      const result = await model.generateContent(prompt);
+      const rawText = result.response.text();
+      const cleaned = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
+      const translatedItems = JSON.parse(cleaned);
+
+      if (Array.isArray(translatedItems) && translatedItems.length === messages.length) {
+        const updatedMessages = messages.map((m, idx) => {
+          const match = translatedItems.find(t => t.idx === idx) || translatedItems[idx];
+          return {
+            ...m,
+            text: match?.text || m.text
+          };
+        });
+        return res.status(200).json({ messages: updatedMessages });
+      }
+    } catch (err) {
+      console.warn('Translate history with Gemini failed:', err.message);
+    }
+  }
+
+  // Graceful return of original messages if translation API fails
+  return res.status(200).json({ messages });
+});
+
+export { processChat, translateHistory };

@@ -1,7 +1,7 @@
 import express from 'express';
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
-import { processChat } from '../controllers/aiController.js';
+import { processChat, translateHistory } from '../controllers/aiController.js';
 
 const router = express.Router();
 
@@ -23,5 +23,6 @@ const optionalProtect = async (req, res, next) => {
 };
 
 router.post('/chat', optionalProtect, processChat);
+router.post('/translate-history', optionalProtect, translateHistory);
 
 export default router;
