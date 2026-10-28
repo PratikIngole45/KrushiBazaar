@@ -80,39 +80,37 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      {/* KPI Stats Cards (Cleaned up, perfectly balanced, clickable for drilldown) */}
+      {/* KPI Stats Cards: Single row 4-column layout with Farmer & Society dashboard hover styles */}
       <div className="stats-cards">
         {/* Card 1: Total Users */}
         <div
-          className="dash-stat-card card clickable"
+          className="dash-stat-card stat-clickable"
           onClick={() => openDrilldown('users')}
           title="Click to view detailed user directory"
         >
+          <span className="card-click-hint">View directory ↗</span>
           <div className="dash-stat-icon icon-gradient-blue">👥</div>
           <div className="dash-stat-content">
             <div className="dash-stat-info">
               <span className="dash-stat-value">{totalUsersCount}</span>
               <span className="dash-stat-label">Total Users</span>
             </div>
-            {/* Clean, balanced sub-pills (Industry excluded as it is a buyer subtype) */}
+            {/* Clean sub-pills (Industry excluded as it is a buyer subtype) */}
             <div className="dash-stat-pills">
               <span className="mini-pill pill-farmer">🌾 {farmersCount} Farmers</span>
               <span className="mini-pill pill-buyer">🛒 {buyersCount} Buyers</span>
               <span className="mini-pill pill-society">🏢 {societiesCount} Societies</span>
-            </div>
-            <div className="dash-stat-hint">
-              <span>View user directory</span>
-              <span>↗</span>
             </div>
           </div>
         </div>
 
         {/* Card 2: Active Listings */}
         <div
-          className="dash-stat-card card clickable"
+          className="dash-stat-card stat-clickable"
           onClick={() => openDrilldown('listings')}
           title="Click to inspect active marketplace listings"
         >
+          <span className="card-click-hint">Active listings ↗</span>
           <div className="dash-stat-icon icon-gradient-green">🌾</div>
           <div className="dash-stat-content">
             <div className="dash-stat-info">
@@ -121,21 +119,18 @@ export default function AdminDashboard() {
             </div>
             <div className="dash-stat-pills">
               <span className="mini-pill pill-green">🟢 Verified Produce</span>
-              <span className="mini-pill pill-blue">📦 Live in Marketplace</span>
-            </div>
-            <div className="dash-stat-hint">
-              <span>Inspect active listings</span>
-              <span>↗</span>
+              <span className="mini-pill pill-blue">📦 Live in Market</span>
             </div>
           </div>
         </div>
 
         {/* Card 3: Total Volume Traded */}
         <div
-          className="dash-stat-card card clickable"
+          className="dash-stat-card stat-clickable"
           onClick={() => openDrilldown('volume')}
           title="Click to audit completed transactions and volume"
         >
+          <span className="card-click-hint">Audit logs ↗</span>
           <div className="dash-stat-icon icon-gradient-gold">💳</div>
           <div className="dash-stat-content">
             <div className="dash-stat-info">
@@ -146,19 +141,16 @@ export default function AdminDashboard() {
               <span className="mini-pill pill-gold">📈 {stats.totalTradedOrders || stats.drilldown?.orders?.length || 0} Settled Orders</span>
               <span className="mini-pill pill-green">🛡️ Escrow Secured</span>
             </div>
-            <div className="dash-stat-hint">
-              <span>Audit transaction logs</span>
-              <span>↗</span>
-            </div>
           </div>
         </div>
 
         {/* Card 4 (Admin Helper): Platform Moderation */}
         <div
-          className="dash-stat-card card clickable"
+          className="dash-stat-card stat-clickable"
           onClick={() => openDrilldown('moderation')}
           title="Click to inspect support tickets and disputes"
         >
+          <span className="card-click-hint">Moderation desk ↗</span>
           <div className="dash-stat-icon icon-gradient-purple">🛡️</div>
           <div className="dash-stat-content">
             <div className="dash-stat-info">
@@ -168,10 +160,6 @@ export default function AdminDashboard() {
             <div className="dash-stat-pills">
               <span className="mini-pill pill-red">🎫 {stats.pendingTickets || 0} Open Tickets</span>
               <span className="mini-pill pill-amber">⚖️ {stats.pendingDisputes || 0} Disputes</span>
-            </div>
-            <div className="dash-stat-hint">
-              <span>Inspect moderation desk</span>
-              <span>↗</span>
             </div>
           </div>
         </div>
