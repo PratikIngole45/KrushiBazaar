@@ -1292,7 +1292,7 @@ export default function SocietyDashboard() {
               ) : (
                 <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', padding: '20px', borderRadius: '12px' }}>
                   <h4 style={{ color: '#166534', margin: '0 0 15px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span>✨</span> AI Price Calculation Breakdown
+                    <span>📊</span> Market Price Calculation Breakdown
                   </h4>
 
                   {gradeAndPriceForm.priceBreakdown && (

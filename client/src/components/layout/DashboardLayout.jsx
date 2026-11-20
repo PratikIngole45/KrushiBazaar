@@ -32,7 +32,7 @@ const buyerMenuItems = [
 ];
 
 const adminMenuItems = [
-  { path: '/admin/dashboard', icon: '🛡️', label: 'Dashboard' },
+  { path: '/admin/dashboard', icon: '🛡️', label: 'System Health' },
   { path: '/admin/users', icon: '👥', label: 'User Management' },
   { path: '/admin/announcements', icon: '📢', label: 'Broadcasts' },
   { path: '/admin/listings', icon: '🌾', label: 'Moderation Desk' },

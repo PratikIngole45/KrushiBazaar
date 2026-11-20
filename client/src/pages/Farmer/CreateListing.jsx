@@ -535,16 +535,16 @@ export default function CreateListing() {
               {loadingRecommendation ? (
                 <div className="pricing-helper" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <div className="spinner" style={{ width: 20, height: 20 }}></div>
-                  <div>Calculating AI Price Recommendation for {form.cropName || 'crop'}...</div>
+                  <div>Calculating Price Suggestion for {form.cropName || 'crop'}...</div>
                 </div>
               ) : priceRecommendation && priceRecommendation.recommendedPrice > 0 ? (
                 <div className="pricing-helper" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', width: '100%' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <div className="pricing-helper-icon">🤖</div>
+                      <div className="pricing-helper-icon">📊</div>
                       <div>
                         <div style={{ fontWeight: 700, color: '#166534', fontSize: '0.94rem' }}>
-                          AI Price Intelligence
+                          Market Price Advisory
                         </div>
                         <div style={{ fontSize: '0.82rem', color: '#374151' }}>
                           {priceRecommendation.message}
@@ -619,7 +619,7 @@ export default function CreateListing() {
                   </div>
 
                   <div className="pricing-explanation-note">
-                    <strong>💡 Pricing Insight:</strong> The <strong>Govt. MSP (₹{priceRecommendation.minPrice?.toLocaleString('en-IN')})</strong> is the official statutory safety net set by the Central Government below which produce shouldn't sell. The <strong>APMC Mandi Rate (₹{(priceRecommendation.currentMandiPrice || priceRecommendation.basePrice)?.toLocaleString('en-IN')})</strong> is today's open market auction rate in {priceRecommendation.mandiLocation || 'the local market'}. Our AI recommends <strong>₹{priceRecommendation.minRange?.toLocaleString('en-IN')} — ₹{priceRecommendation.maxRange?.toLocaleString('en-IN')}</strong> to maximize your earnings for Grade {form.qualityGrade || 'A'} quality.
+                    <strong>💡 Pricing Insight:</strong> The <strong>Govt. MSP (₹{priceRecommendation.minPrice?.toLocaleString('en-IN')})</strong> is the official statutory safety net set by the Central Government below which produce shouldn't sell. The <strong>APMC Mandi Rate (₹{(priceRecommendation.currentMandiPrice || priceRecommendation.basePrice)?.toLocaleString('en-IN')})</strong> is today's open market auction rate in {priceRecommendation.mandiLocation || 'the local market'}. Our Price Advisory recommends <strong>₹{priceRecommendation.minRange?.toLocaleString('en-IN')} — ₹{priceRecommendation.maxRange?.toLocaleString('en-IN')}</strong> to maximize your earnings for Grade {form.qualityGrade || 'A'} quality.
                   </div>
                 </div>
               ) : null}

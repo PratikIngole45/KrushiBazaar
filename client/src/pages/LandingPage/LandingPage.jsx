@@ -251,7 +251,7 @@ export default function LandingPage() {
               { icon: '📊', title: 'Real-Time APMC Prices', desc: 'Live crop prices from mandis across Maharashtra and India. Compare prices across markets instantly.' },
               { icon: '💬', title: 'Direct Chat', desc: 'Chat directly with buyers or farmers. Share photos, negotiate prices, and finalize deals — all in one place.' },
               { icon: '🗺️', title: 'Map Navigation', desc: 'Find nearby crops on the map. Get route directions to the farm for easy pickup.' },
-              { icon: '🤖', title: 'AI Price Suggestions', desc: 'Get smart price recommendations based on current market rates and demand predictions.' },
+              { icon: '💡', title: 'Smart Price Advisory', desc: 'Get smart price recommendations based on current market rates, quality grade, and MSP benchmarks.' },
               { icon: '💳', title: 'Secure Payments', desc: 'Pay token advance via UPI, PhonePe, or card. Secure transactions with Razorpay.' },
               { icon: '⭐', title: 'Trusted Ratings', desc: 'Build trust with verified reviews. See farmer ratings before making deals.' },
               { icon: '🌤️', title: 'Weather Updates', desc: 'Get location-based weather alerts. Plan your harvest and selling timeline better.' },
